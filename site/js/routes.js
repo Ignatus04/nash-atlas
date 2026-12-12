@@ -37,8 +37,8 @@ function tripDirections(points){
     const google="https://www.google.com/maps/dir/?api=1&travelmode=walking&origin="+coords[0]+"&destination="+coords[coords.length-1]+(via.length?"&waypoints="+encodeURIComponent(via.join("|")):"");
     const yandex="https://yandex.ru/maps/?rtt=pd&rtext="+coords.join("~");
     links.push(`<div class="trip-links">${points.length>5?`<span>${i+1}–${i+coords.length}</span>`:""}
-      <a class="btn small" href="${google}" target="_blank" rel="noopener noreferrer">Google Карты</a>
-      <a class="btn small" href="${yandex}" target="_blank" rel="noopener noreferrer">Яндекс Карты</a></div>`);
+      <a class="btn small" href="${google}" target="_blank" rel="noopener noreferrer">${mapPinIcon("google")}Google Карты</a>
+      <a class="btn small" href="${yandex}" target="_blank" rel="noopener noreferrer">${mapPinIcon("yandex")}Яндекс Карты</a></div>`);
   }
   return links.join("");
 }

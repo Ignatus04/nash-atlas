@@ -16,16 +16,6 @@ const EUROPE_BORDER_ZOOM=2, WORLD_BORDER_ZOOM=12;
 function requestedBorderGroups(visible,k,index){
   return new Set([...visible].filter(id=>k>=WORLD_BORDER_ZOOM||k>=EUROPE_BORDER_ZOOM&&index.groups[id].countries.some(cc=>EUROPE_BORDER_COUNTRIES.has(cc))));
 }
-let preciseDisplay=false;
-try{preciseDisplay=localStorage.getItem("atlas-precise-display")==="on"}catch{}
-function togglePreciseDisplay(){
-        if(!preciseDisplay&&!window.confirm("Подробные границы могут замедлить карту, особенно на телефоне. Включить их?"))return;
-        preciseDisplay=!preciseDisplay;
-        try{localStorage.setItem("atlas-precise-display",preciseDisplay?"on":"off")}catch{}
-        if(preciseDisplay)scheduleDetailedBorders();
-        else {cancelBorderJob();borderGroups.clear();if(S.borderOverview)rebuildDetailedCountries([])}
-        renderBM();
-      }
 async function markerCountry(lat,lng){
   if(!window.ATLAS_VER)return countryOf(lat,lng);
   const index=borderIndex ||= await getData("border-index");
@@ -44,7 +34,7 @@ async function markerCountry(lat,lng){
   return "";
 }
 function scheduleDetailedBorders(){
-  if(!preciseDisplay||!window.ATLAS_VER)return;
+  if(!window.ATLAS_VER)return;
   clearTimeout(detailedBordersTimer);
   detailedBordersTimer=setTimeout(()=>{
     if(!document.body.classList.contains("moving"))ensureDetailedBorders();
@@ -118,7 +108,6 @@ function trimBorderCache(needed){
   }
 }
 function ensureDetailedBorders(){
-  if(!preciseDisplay)return Promise.resolve();
   if(detailedBordersP)return detailedBordersP;
   if(T.k<EUROPE_BORDER_ZOOM){
     if(displayedBorders)rebuildDetailedCountries([]);

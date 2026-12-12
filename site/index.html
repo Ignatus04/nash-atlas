@@ -60,7 +60,7 @@
         <button class="btn ibtn" id="shareTop" aria-label="Поделиться" title="Поделиться: картинка для сторис и приглашение"></button>
         <button class="btn" id="placesBtn">Мои места</button>
         <button class="btn primary" id="addBtn" aria-label="Добавить место">+ Место</button>
-        <button class="btn ibtn" id="importBtn" aria-label="Импорт из Google Карт" title="Импорт из Google Карт"></button>
+        <button class="btn ibtn" id="importBtn" aria-label="Импорт мест" title="Импорт мест"></button>
       </div>
     </div>
     <div class="legend" id="legend"></div>
@@ -73,7 +73,6 @@
     <svg id="ov" aria-hidden="false"></svg>
     <div class="tip" id="tip"></div>
     <div class="attrib" id="attrib"><a href="map-data.html" target="_blank" rel="noopener">Границы: © OpenStreetMap · Terrae · ODbL</a></div>
-    <div class="bmsel" id="bmsel" role="group" aria-label="Подложка карты"></div>
     <div class="pickbar" id="pickbar"><span>Нажми на карту, где находится место</span><button id="pickCancel">Отмена</button></div>
     <div class="status" id="status"></div>
   </div>
@@ -95,7 +94,7 @@
     <label class="f" for="addUrl">Ссылка из Google Карт или координаты
       <input class="txt" id="addUrl" placeholder="https://www.google.com/maps/place/…">
     </label>
-    <button type="button" class="btn small" data-yandex-import>Импортировать список Яндекс Карт</button>
+    <div class="map-imports"></div>
     <div id="addParse" class="hint">Подойдёт ссылка из адресной строки браузера: в ней есть координаты. В короткой ссылке maps.app.goo.gl координат нет, её сначала открой в браузере и скопируй адрес оттуда.</div>
     <div class="row2"><button type="button" class="btn small" id="addPick">Указать точку на карте</button><span id="addCoords" class="hint"></span></div>
     <label class="f" for="addName">Название<input class="txt" id="addName" required></label>
@@ -112,7 +111,9 @@
 
 <div class="modal" id="impModal" role="dialog" aria-modal="true" aria-labelledby="impTitle">
   <div class="dlg">
-    <h2 id="impTitle">Импорт из Google Карт</h2>
+    <h2 id="impTitle">Импорт мест</h2>
+    <div class="map-imports"></div>
+    <h3>Файл Google Takeout</h3>
     <p class="hint" style="margin:0">На takeout.google.com отметь раздел «Сохранённые» и скачай архив. Сюда можно загрузить весь .zip или отдельные .csv и .json из него.</p>
     <label class="f" for="impFile">Файл<input class="txt" type="file" id="impFile" accept=".zip,.csv,.json,.geojson" multiple></label>
     <div id="impInfo"></div>

@@ -7,7 +7,7 @@ function renderPlacesTab(){
   const all=[...S.places.values()], f=S.plf||"", ro=S.db&&!S.canWrite;
   const wantN=[...S.places.values()].filter(p=>p.status==="want"), beenN=[...S.places.values()].filter(p=>p.status==="been");
   const bkS=new Set(beenN.map(p=>p.k).filter(Boolean)), wk=new Set(wantN.map(p=>p.k).filter(k=>k&&!bkS.has(k))).size;
-  const add=ro?"":`${wantN.length||beenN.length?`<div class="pv-hero"><div class="pv-hero-t">${bkS.size?`<span class="pv-n"><b class="b">${bkS.size}</b><span>${ruPlural(bkS.size,"страна","страны","стран")}, где были</span></span>`:""}<span class="pv-n"><b>${wk}</b><span>${bkS.size?"куда ещё хотите":ruPlural(wk,"страна, куда хотите","страны, куда хотите","стран, куда хотите")}</span></span></div><div class="pv-hero-a"><button class="btn primary" id="pvCard">${ic("share",17)}<span>Поделиться</span></button>${CLOUD?`<button class="btn" id="pvInv">${ic("user",17)}<span>Позвать друзей</span></button>`:""}</div></div>`:""}<div class="pv-acts"><button class="btn${wantN.length?"":" primary"}" id="pvAdd">${ic("plus",17)}<span>Добавить место</span></button><button class="btn" id="pvImp">${ic("import",17)}<span>Импорт из Google Карт</span></button></div>`;
+  const add=ro?"":`${wantN.length||beenN.length?`<div class="pv-hero"><div class="pv-hero-t">${bkS.size?`<span class="pv-n"><b class="b">${bkS.size}</b><span>${ruPlural(bkS.size,"страна","страны","стран")}, где были</span></span>`:""}<span class="pv-n"><b>${wk}</b><span>${bkS.size?"куда ещё хотите":ruPlural(wk,"страна, куда хотите","страны, куда хотите","стран, куда хотите")}</span></span></div><div class="pv-hero-a"><button class="btn primary" id="pvCard">${ic("share",17)}<span>Поделиться</span></button>${CLOUD?`<button class="btn" id="pvInv">${ic("user",17)}<span>Позвать друзей</span></button>`:""}</div></div>`:""}<div class="pv-acts"><button class="btn${wantN.length?"":" primary"}" id="pvAdd">${ic("plus",17)}<span>Добавить место</span></button><button class="btn" id="pvImp">${mapPinIcon("google")}<span>Импорт мест</span></button></div>`;
   if(!all.length){
     $("#pbody").innerHTML=`${pvBack()}<div class="p-head"><h1>Мои места</h1></div>${mapSwitcherHTML()}
       <p class="pv-lead">Здесь соберутся места, где вы были и куда хотите поехать. Каждое место видно на карте и в карточке своей страны.</p>
@@ -44,16 +44,14 @@ function renderProfile(){
 
   $("#pbody").innerHTML=`<div class="p-head"><h1>Профиль</h1></div>${acct}
     <section class="blk"><h2>Поделиться</h2><button class="ap-item" id="pfCard">${ic("share")}<span>Картинка для сторис<small>Сколько стран и мест вы хотите посетить</small></span></button>${CLOUD?`<button class="ap-item" id="pfInv">${ic("user")}<span>Пригласить друзей<small>Отмечать места на одной карте вместе</small></span></button>`:""}</section>
-    <section class="blk"><h2>Добавлять места</h2><button class="ap-item" data-yandex-import>Импорт списка Яндекс Карт</button><button class="ap-item" id="pfFromMaps">${ic("pin")}<span>Из Google Карт и Яндекс Карт<small>Прямо из приложения на телефоне, через «Поделиться»</small></span></button></section>
+    <section class="blk"><h2>Добавлять места</h2>${mapListButtons("ap-item")}<button class="ap-item" id="pfFromMaps">${ic("pin")}<span>Из Google Карт и Яндекс Карт<small>Прямо из приложения на телефоне, через «Поделиться»</small></span></button></section>
     <section class="blk"><h2>Паспорта</h2><button class="ap-item" id="pfPass">${ic("passport")}<span>${esc(S.pass.map(pName).join(", "))}<small>По ним раскрашена карта въезда</small></span><span class="pb-flags">${S.pass.map(p=>flagImg(p)).join("")}</span></button></section>
-    ${TILES?`<section class="blk"><h2>Карта</h2><button class="ap-item" id="pfPrecise" role="switch" aria-checked="${preciseDisplay}">${ic("layers")}<span>Точные границы<small>Могут замедлить карту</small></span><span class="sw-t" aria-hidden="true"></span></button></section>`:""}
     <section class="blk"><h2>Приложение</h2>${installEntry()}<p class="hint">${appInstalled()?"Вы открыли установленное приложение. ":""}Для работы нужен интернет.</p></section>
     <section class="blk"><h2>Помощь</h2><button class="ap-item" id="pfGuide">${ic("help")}<span>Как пользоваться</span></button><a class="ap-item" href="/terms.html">${ic("doc")}<span>Пользовательское соглашение</span></a><a class="ap-item" href="/privacy.html">${ic("doc")}<span>Политика обработки данных</span></a>${consentUsed()?`<button class="ap-item" id="pfCk">${ic("check")}<span>Настройки cookie<small>Счётчик посещений и реклама</small></span></button>`:""}</section>`;
   if(u){const box=$("#pfAcct");box.innerHTML=acctMenuHTML();bindAcctMenu(box,()=>{},()=>renderProfile())}
   const on=(id,fn)=>{const x=$("#"+id);if(x)x.onclick=fn};
   on("pfLogin",openLogin); on("pfOut",exportBackup); on("pfIn",importBackup);
   on("pfPass",()=>openPassports(true)); on("pfGuide",()=>openGuide(0)); on("pfCk",openCookieSettings); on("pfCard",shareCard); on("pfInv",invitePeople); on("pfFromMaps",openFromMapsHelp);
-  on("pfPrecise",()=>{togglePreciseDisplay();renderProfile()});
 
   updateTabs();
 }

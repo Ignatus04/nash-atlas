@@ -9,3 +9,12 @@
 .cmpInput{display:flex;align-items:center;gap:6px}.cmpFlag{display:grid;place-items:center;flex:0 0 24px;height:24px}.cmpFlag .fimg{display:block;width:24px;height:24px;margin:0;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #ffffff26}.cmpError{display:block;color:#ffb099;font-size:12px}
 #tripCompare .cc-box .txt{padding-left:40px}#tripCompare .cc-list{font-size:14px}#tripCompare .cmpPair{align-items:flex-start}
 #tripCompare a{color:#92cdff}
+.btn[data-compare]{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:13px 16px;margin:12px 0 16px;border:1px solid #78dfc3;background:#60d4b0;color:#0c2431;font-size:16px;font-weight:800;border-radius:14px}
+.btn[data-compare]:hover{background:#87e6c8;color:#0c2431}
+.btn[data-compare] svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn[data-compare] span{font-size:24px;line-height:1;margin-left:auto}
+.map-imports{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.map-imports button{flex:1 1 165px}
+.map-pin-logo,.ap-item .map-pin-logo,.btn .map-pin-logo{width:20px;height:24px;flex:none;stroke:none;vertical-align:middle}
+#yiTitle .map-pin-logo{margin-right:8px}
+[data-google-import],[data-yandex-import],.trip-links a.btn{display:inline-flex;align-items:center;gap:7px}

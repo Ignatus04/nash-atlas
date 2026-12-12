@@ -28,7 +28,7 @@ function renderSummary(){
     return `<i class="dot" style="background:${ST[lc]?.c||ST.U.c}"></i>${esc(ST[c]?.label||"Нет данных")}${st?` · ${esc(st)}`:""}`};
   const safeLine=k=>{const l=safeOf(k)?.l;return l>=2?`<i class="dot" style="background:${SAFE[l].c}"></i>${esc(SAFE[l].label)}`:""};
   if(t==="places"){icon=`<span class="sm-ic">${ic("pin",22)}</span>`;title="Мои места";const n=S.places.size;sub=n?`${n} ${ruPlural(n,"место","места","мест")}`:"Пока пусто"}
-  else if(t==="profile"){icon=`<span class="sm-ic">${ic("user",22)}</span>`;title="Профиль";sub=CLOUD&&S.acct?.user?esc(S.acct.user.email):"Вход, паспорта, подложка"}
+  else if(t==="profile"){icon=`<span class="sm-ic">${ic("user",22)}</span>`;title="Профиль";sub=CLOUD&&S.acct?.user?esc(S.acct.user.email):"Вход, паспорта, импорт мест"}
   else if(S.found&&t==="countries"){const w=S.found;x=true;icon=flagImg(w.k)||`<span class="sm-ic">${ic("pin",22)}</span>`;title=w.name;sub=esc(w.s||"Найдено на карте мира")}
   else if(s.type==="country"||s.type==="region"||s.type==="city"){
     const k=s.k; if(!k) return; const f=S.cByK.get(k); icon=flagImg(k)||`<span class="sm-ic">${ic("globe",22)}</span>`; x=true;

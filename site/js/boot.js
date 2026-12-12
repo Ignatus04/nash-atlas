@@ -22,11 +22,7 @@ async function boot(){
   S.cityMapReady=true;cityMapReadyResolve();
   setupProjection(); setupZoom(); drawBase(); scheduleOverlay(); renderHome();
   if(TILES){
-    $("#mapwrap").classList.add("tilesavail");
-    renderBM=()=>{$("#bmsel").innerHTML=`<button id="preciseDisplay" aria-pressed="${preciseDisplay}">Точные границы: ${preciseDisplay?"вкл":"выкл"}</button>`;
-      $("#preciseDisplay").onclick=togglePreciseDisplay;
-      $("#mapwrap").classList.toggle("tiled",!!BASEMAPS[basemap].url);
-    };
+    renderBM=()=>$("#mapwrap").classList.toggle("tiled",!!BASEMAPS[basemap].url);
     renderBM(); drawTiles();
   }
   // Region geometry is requested by country selection or search, not by a timer.
