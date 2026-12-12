@@ -1,0 +1,47 @@
+/* Bottom controls are anchored inside one measured viewport, not separately fixed by WebKit. */
+/* Installation follows the guide's navy panels, orange actions and spring motion. */
+.install-steps{display:grid;gap:12px;margin:0;color:#d3dbe8;font-size:14px;line-height:1.5}
+.install-steps section{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(24,40,63,.5)}
+.install-steps h3{margin:0 0 5px;color:var(--ink);font:700 13px var(--body)}
+.install-steps p{margin:0}.install-note{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.ga-install{display:flex;align-items:center;justify-content:center;gap:26px}
+.gi-col{display:flex;flex-direction:column;align-items:center;gap:5px;font:700 10px var(--body);color:#c8d6e9}
+.gi-phone{position:relative;width:106px;height:122px;border:1px solid #4a6081;border-radius:15px;background:linear-gradient(155deg,#263f62,#101c30);box-shadow:0 8px 18px #08111c66;overflow:hidden}
+.gi-browser{position:absolute;left:7px;right:7px;top:9px;height:18px;border:1px solid #3b5172;border-radius:6px;padding:3px 5px;font:600 7px var(--body);color:#9fb3cf}
+.gi-menu{position:absolute;right:12px;top:12px;font:700 11px/1 var(--body);color:white}
+.gi-share{position:absolute;left:44px;bottom:8px;color:#9cd3ff;transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}.gi-share svg{width:17px;height:17px}
+.gi-action{position:absolute;left:7px;right:7px;top:42px;padding:8px 3px;border:1px solid #50688a;background:#263c5d;border-radius:8px;text-align:center;font:700 8px/1.25 var(--body);opacity:0;transform:translateY(12px)}
+.gi-action b{display:block;color:var(--accent);font-size:16px;line-height:1;margin-bottom:3px}
+.gi-icon{position:absolute;left:34px;top:37px;width:38px;height:38px;border-radius:12px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);box-shadow:0 5px 14px #ff8a5c44;opacity:1;transform:none}
+.gi-icon svg{width:38px;height:38px;border-radius:11px}.gi-done{position:absolute;left:0;right:0;bottom:20px;text-align:center;color:#76d6b2;font:700 8px var(--body);opacity:1}
+.gi-tap{position:absolute;left:78px;top:12px;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#ffffff33;box-shadow:0 2px 6px #0005;opacity:0}
+.gi-ios .gi-tap{left:45px;top:97px;transform:none}
+.ga-install .gi-action,.ga-install .gi-icon,.ga-install .gi-done,.ga-install .gi-tap{transition:transform .55s cubic-bezier(.22,1.28,.36,1),opacity .3s ease}
+.gi-running .gi-icon{opacity:0;transform:translateY(12px) scale(.7)}.gi-running .gi-done{opacity:0}
+.gi-running.gi-menu-open .gi-action{opacity:1;transform:translateY(0)}
+.gi-running.gi-tapping .gi-tap{opacity:1}
+.gi-running.gi-select .gi-android .gi-tap{transform:translate(-34px,44px)}
+.gi-running.gi-select .gi-ios .gi-tap{transform:translate(0,-41px)}
+.gi-browser,.gi-menu{transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}
+.gi-phone .gi-share,.gi-phone .gi-browser,.gi-phone .gi-menu{opacity:0;transform:translateY(-5px)}
+.gi-running:not(.gi-finished) .gi-share,.gi-running:not(.gi-finished) .gi-browser,.gi-running:not(.gi-finished) .gi-menu{opacity:1;transform:none}
+.gi-running.gi-finished .gi-icon{opacity:1;transform:none;transition-delay:.12s}.gi-running.gi-finished .gi-done{opacity:1;transition-delay:.3s}
+.gi-done{bottom:16px;line-height:12px;white-space:nowrap}
+.gi-running .gi-tap{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.8);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+#installBox .gd-art{height:156px;flex:none;margin-top:8px}#installBox .abox{gap:12px}
+.gd-modal .abox{overflow:hidden}.gd-modal .gd{min-height:0;overflow-y:auto;overflow-x:hidden}.gd-modal .gd-foot,.gd-modal .gd-dots{flex-shrink:0}.gd-pane>.gd-art{flex:none}
+@media(max-width:560px){.gd-modal .abox{max-height:calc(100% - var(--safe-top) - 10px)}.install-steps{gap:8px;font-size:13px}.install-steps section{padding:9px 11px}}
+
+
+/* the tour over the real page */
+#tour{position:fixed;inset:0;z-index:80;opacity:0;transition:opacity .25s ease}
+#tour.on{opacity:1}
+.tr-spot{position:fixed;left:0;top:0;border-radius:14px;box-shadow:0 0 0 200vmax rgba(5,10,19,.74);transition:transform .55s var(--spring),width .55s var(--spring),height .55s var(--spring),border-radius .3s ease;will-change:transform}
+.tr-spot::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--accent);animation:trGlow 1.8s ease-in-out infinite}
+@keyframes trGlow{50%{opacity:.35;transform:scale(1.04)}}
+.tr-bub{position:fixed;left:0;top:0;background:#16263f;border:1px solid #2c4062;border-radius:16px;padding:14px 16px 12px;box-shadow:0 18px 40px rgba(0,0,0,.45);transition:transform .5s var(--spring);will-change:transform}
+.tr-bub.pop>*{animation:gdRise .45s var(--spring) both}
+.tr-bub.pop>:nth-child(2){animation-delay:.04s}.tr-bub.pop>:nth-child(3){animation-delay:.08s}
+.tr-bub h3{margin:6px 0 4px;font:800 16px/1.25 var(--display)}
+.tr-bub p:not(.gd-k){margin:0;font-size:14px;line-height:1.5;color:#d3dbe8}
+.tr-bub .gd-foot .btn{min-height:42px;padding:8px 16px}

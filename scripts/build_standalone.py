@@ -1,6 +1,7 @@
 import json,re
 S='/home/claude/site/'; B='/home/claude/build/node_modules/'
-html=open(S+'index.html',encoding='utf-8').read()
+from site_source import read_site
+html=read_site(S)
 libs={'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js':B+'d3/dist/d3.min.js',
       'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js':B+'topojson-client/dist/topojson-client.min.js',
       'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js':B+'jszip/dist/jszip.min.js'}

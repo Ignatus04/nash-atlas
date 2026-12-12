@@ -16,7 +16,7 @@ const old=load('scripts/src/countries_legacy.topo.json'),o=old.objects[Object.ke
 const oldLines=mesh.coordinates.flatMap(r=>r.slice(1).map((p,i)=>[r[i],p])).filter(s=>s.some(p=>p[0]>20&&p[0]<21&&p[1]>49&&p[1]<50));const previous=error(points,oldLines);
 assert(current<25,`Detailed border deviates ${current.toFixed(1)}m from the native OSM sample`);assert(current<previous/5,'Must improve source geometry, not just rendering');
 assert(fs.existsSync('web/borders-odbl.zip'));assert(fs.readFileSync('web/map-data.html','utf8').includes('ODbL'));
-const source=fs.readFileSync('site/index.html','utf8'),fn=source.slice(source.indexOf('function applyWorldview('),source.indexOf('\nfunction viewNote()'));
+const source=fs.readFileSync('web/app.js','utf8'),fn=source.slice(source.indexOf('function applyWorldview('),source.indexOf('\nfunction viewNote()'));
 const apply=new vm.Script('('+fn+')(ct,wv,cc,state)'),wv=load('site/data/worldviews.json');
 for(const cc of ['XX','RU','BY','US','TR','CN','IN','JP','RS']){
   const keys=[old,overview].map(raw=>{const ct=structuredClone(raw);apply.runInNewContext({ct,wv,cc,state:{},d3,topojson:tc});return [...new Set(Object.values(ct.objects)[0].geometries.map(g=>g.properties.k))].sort()});assert.deepEqual(keys[0],keys[1],'Preserve territory identities in '+cc);

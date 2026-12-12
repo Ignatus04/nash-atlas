@@ -8,7 +8,8 @@ B=next(p for p in [ROOT+'node_modules/',ROOT+'build/node_modules/'] if os.path.i
 if os.path.exists(OUT): shutil.rmtree(OUT)
 for d in ['data','vendor','fonts','icons']: os.makedirs(OUT+d)
 if os.path.isdir(SRC+'patterns'): shutil.copytree(SRC+'patterns',OUT+'patterns')
-html=open(S+'index.html',encoding='utf-8').read()
+from site_source import read_site
+html=read_site(S)
 # ATLAS_BETA=1: the test copy at beta.nash-atlas.ru (server/beta.sh). Hidden from search engines, marked «бета» on screen.
 BETA=os.environ.get('ATLAS_BETA')=='1'
 

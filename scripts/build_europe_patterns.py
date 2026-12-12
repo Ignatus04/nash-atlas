@@ -1,7 +1,7 @@
 """Rebuild the Europe design catalogue and inline SVG recipe data.
 
 Edit site/design/europe-patterns.json, then run this script. No image downloads.
-The approved France A tile in index.html is deliberately preserved verbatim.
+The approved France A tile in js/country-art.js is deliberately preserved verbatim.
 """
 from pathlib import Path
 import json
@@ -9,7 +9,7 @@ import json
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'site/design/europe-patterns.json'
 CATALOGUE = ROOT / 'site/design/europe-patterns.md'
-PAGE = ROOT / 'site/index.html'
+PAGE = ROOT / 'site/js/country-art.js'
 START = '// BEGIN GENERATED EUROPE PATTERNS'
 END = '// END GENERATED EUROPE PATTERNS'
 
