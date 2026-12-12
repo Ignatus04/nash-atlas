@@ -29,13 +29,74 @@ function tripDirections(points){
   return links.join("");
 }
 
+// One request per second across edits and days. Keep only this planner's recent paths.
+let tripNextFetch=0;
+function stopTripRequest(){
+  if(!cityTrip)return;
+  clearTimeout(cityTrip.timer);
+  cityTrip.controller?.abort();
+}
+
+async function walkingTrip(trip,cache,fit){
+  const active=()=>cityTrip===trip&&trip.panel.isConnected;
+  const message=trip.panel.querySelector("[role=status]");
+  const pairs=trip.stops.map(p=>(+p.lng).toFixed(5)+","+(+p.lat).toFixed(5));
+  const key=pairs.join(";");
+  const controller=trip.controller=new AbortController();
+  try{
+    let result=cache.get(key);
+    if(!result){
+      result={line:[],distance:0,duration:0};
+      for(let i=0;i<pairs.length-1;i+=19){
+        const part=pairs.slice(i,i+20);
+        await new Promise(resolve=>{trip.timer=setTimeout(resolve,Math.max(0,tripNextFetch-Date.now()))});
+        if(!active()||controller.signal.aborted)return;
+        tripNextFetch=Date.now()+1050;
+        const timeout=setTimeout(()=>controller.abort(),15000);
+        let route;
+        try{
+          const response=await fetch("https://routing.openstreetmap.de/routed-foot/route/v1/driving/"+part.join(";")+"?overview=full&geometries=geojson&steps=false",{
+            signal:controller.signal,credentials:"omit",referrerPolicy:"origin"
+          });
+          if(!response.ok)throw Error("HTTP "+response.status);
+          const data=await response.json();
+          route=data.routes?.[0];
+          if(data.code!=="Ok"||route?.geometry?.type!=="LineString"||route.geometry.coordinates.length<2||
+             !Number.isFinite(route.distance)||!Number.isFinite(route.duration)||
+             data.waypoints?.some(w=>w.distance>250))throw Error("No walking path");
+        }finally{clearTimeout(timeout)}
+        if(!active())return;
+        result.line=result.line.concat(route.geometry.coordinates);
+        result.distance+=route.distance;
+        result.duration+=route.duration;
+      }
+      if(cache.size>=12)cache.delete(cache.keys().next().value);
+      cache.set(key,result);
+    }
+    if(!active())return;
+    trip.line=result.line;
+    const min=Math.max(1,Math.round(result.duration/60));
+    const time=min<60?min+" мин":Math.floor(min/60)+" ч "+min%60+" мин";
+    const distance=result.distance<1000?Math.round(result.distance)+" м":(result.distance/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+" км";
+    message.textContent="Пешком · "+distance+" · ≈ "+time+" без остановок";
+    if(fit)zoomToFeature({type:"MultiPoint",coordinates:trip.line.concat(trip.stops.map(p=>[+p.lng,+p.lat]))},.72,20000);
+    scheduleOverlay();
+  }catch(error){
+    if(!active())return;
+    message.innerHTML='Не удалось построить пеший путь. <button class="btn small" data-do="retry">Повторить</button>';
+  }
+}
+
 function openCityTrip(c,places){
   const all=places.filter(p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lng)&&p.lat!=null&&p.lng!=null);
   if(all.length<2)return status("Нужны два места с координатами",3000);
   const body=$("#pbody");
+  if(TILES&&(basemap==="none"||!tilesOk))setBasemap("otm");
+  const cache=new Map();
   let list=tripOrder(all), days=1, day=0;
   if(MOB())setSheet("half");
   function show(fit){
+    stopTripRequest();
     days=Math.min(days,Math.floor(list.length/2));
     day=Math.min(day,days-1);
     const start=Math.floor(day*list.length/days);
@@ -46,7 +107,8 @@ function openCityTrip(c,places){
       <div class="trip-links"><label>Дней <select class="btn small" id="tripDays">${Array.from({length:Math.min(14,Math.floor(list.length/2))},(_,i)=>`<option ${i+1===days?"selected":""}>${i+1}</option>`).join("")}</select></label>
       <button class="btn small" data-do="sort">По близости от первой</button></div>
       ${days>1?`<div class="trip-links">${Array.from({length:days},(_,i)=>`<button class="btn small" data-do="day" data-i="${i}" aria-pressed="${day===i}">День ${i+1}</button>`).join("")}</div>`:""}
-      <p>Линии показывают порядок остановок. Пеший путь по улицам откройте в картах.</p>
+      <p role="status">Строим пеший маршрут…</p>
+      <small><a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM · FOSSGIS</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Исправить карту</a></small>
       ${tripDirections(stops)}
       ${stops.map((p,j)=>{
         const i=start+j;
@@ -60,7 +122,7 @@ function openCityTrip(c,places){
       const b=e.target.closest("[data-do]");
       if(!b)return;
       const a=b.dataset.do,i=Number(b.dataset.i);
-      if(a==="back"){cityTrip=null;renderCity(c);scheduleOverlay();return}
+      if(a==="back"){stopTripRequest();cityTrip=null;renderCity(c);scheduleOverlay();return}
       if(a==="reset") {list=tripOrder(all);day=0;days=1}
       if(a==="sort")list=tripOrder(list);
       if(a==="day")day=i;
@@ -70,10 +132,11 @@ function openCityTrip(c,places){
         [list[i],list[k]]=[list[k],list[i]];
         day=Math.ceil((k+1)*days/list.length)-1;
       }
-      show(a!=="sort"||days>1);
+      show(true);
     };
     $("#tripDays").onchange=e=>{days=Number(e.target.value);day=0;show(true)};
-    if(fit)zoomToFeature({type:"MultiPoint",coordinates:stops.map(p=>[+p.lng,+p.lat])},.72,2000);
+    const trip=cityTrip;
+    trip.timer=setTimeout(()=>walkingTrip(trip,cache,fit),250);
     scheduleOverlay();
   }
   show(true);
@@ -82,6 +145,7 @@ function openCityTrip(c,places){
 
 function drawCityTrip(){
   if(!cityTrip||!cityTrip.panel.isConnected||S.sel.type!=="city"||S.sel.key!==cityTrip.key){
+    stopTripRequest();
     cityTrip=null;
     overlay.select(".trip-map").remove();
     gWarn.style("display",null);
@@ -93,9 +157,13 @@ function drawCityTrip(){
     const q=proj([+p.lng,+p.lat]);
     return [sx(q[0]),T.applyY(q[1])];
   });
-  layer.selectAll("polyline").data(["#101e31","#ff9057"]).join("polyline")
-    .attr("points",coords.join(" ")).attr("fill","none").attr("stroke",d=>d)
-    .attr("stroke-width",(_,i)=>i?3:6).attr("stroke-linejoin","round");
+  const pathPoints=cityTrip.line?.map(pair=>{
+    const q=proj(pair);
+    return sx(q[0]).toFixed(1)+","+T.applyY(q[1]).toFixed(1);
+  }).join(" ");
+  layer.selectAll("polyline").data(pathPoints?["#fff","#145ede"]:[]).join(enter=>enter.insert("polyline","g"))
+    .attr("points",pathPoints).attr("fill","none").attr("stroke",d=>d)
+    .attr("stroke-width",(_,i)=>i?4:7).attr("stroke-linejoin","round").attr("stroke-linecap","round");
   layer.selectAll("g").data(coords).join(enter=>{
     const g=enter.append("g");
     g.append("circle").attr("r",14).attr("fill","#ff9057").attr("stroke","#101e31").attr("stroke-width",2);

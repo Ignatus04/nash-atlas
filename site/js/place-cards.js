@@ -8,7 +8,7 @@ function renderCity(c){
   $("#pbody").innerHTML=`
     ${crumbs(crumb)}
     <div class="p-head card-art"><div class="flag">${S.meta[iso]?.flag||""}</div><div class="grow"><h1>${esc(ru)}</h1><p>${esc([en!==ru?en:"",pop?"население около "+fmtPop(pop):""].filter(Boolean).join(" · "))}</p></div></div>
-    ${pl.length>=2?'<button class="btn" id="cityTrip">Составить маршрут</button>':""}
+    ${pl.length>=2?'<button class="btn" id="cityTrip">Составить маршрут</button><p class="trip-info"><small>Для расчёта пешего пути координаты остановок передаются <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> и сохраняются в журнале сервера.</small></p>':""}
     ${cityDesc(c)?`<p class="lead-d">${esc(cityDesc(c))}</p>`:""}
     ${cityGalleryHTML()}
     ${entryMini(iso)}
