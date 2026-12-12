@@ -10,6 +10,7 @@ function sheetVis(st){const p=$("#panel"),full=p?p.offsetHeight:600;
   return st==="full"?full:st==="peek"?0:Math.min(full,Math.round((innerHeight-tabH())*0.46))}
 function sheetOff(st){const h=$("#panel")?.offsetHeight||0;return st==="peek"?h+24:Math.max(0,h-sheetVis(st))}
 function setSheet(st){
+  if(st==="peek"&&MOB()&&cityTrip)closeCityTrip(true);
   const p=$("#panel"); if(!p) return; sheet.state=st;
   if(!MOB()){p.style.removeProperty("--off");p.style.removeProperty("--padb");document.body.classList.remove("peek");updateTabs();return}
   const off=sheetOff(st); p.style.setProperty("--off",off+"px"); p.style.setProperty("--padb",(st==="peek"?0:off)+"px"); p.dataset.state=st;

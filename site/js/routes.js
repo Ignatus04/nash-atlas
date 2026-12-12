@@ -1,5 +1,19 @@
 "use strict";
 let cityTrip=null;
+const tripWalker=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2" fill="currentColor" stroke="none"/><path d="m6 12 1-3 5-2 2 4 4 2m-6-6-2 7 4 3 1 5m-5-8-2 5-4 2"/></svg>`;
+
+function closeCityTrip(returnToCity=false){
+  if(!cityTrip)return;
+  const {city,observer}=cityTrip;
+  observer.disconnect();
+  stopTripRequest();
+  cityTrip=null;
+  overlay.select(".trip-map").remove();
+  gWarn.style("display",null);
+  if(TILES&&basemap!=="none")setBasemap("none");
+  if(returnToCity)renderCity(city);
+  scheduleOverlay();
+}
 
 function tripOrder(points){
   const remaining=points.slice(), ordered=[remaining.shift()];
@@ -78,7 +92,7 @@ async function walkingTrip(trip,cache,fit){
     const min=Math.max(1,Math.round(result.duration/60));
     const time=min<60?min+" мин":Math.floor(min/60)+" ч "+min%60+" мин";
     const distance=result.distance<1000?Math.round(result.distance)+" м":(result.distance/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+" км";
-    message.textContent="Пешком · "+distance+" · ≈ "+time+" без остановок";
+    message.innerHTML=`${tripWalker}<div><small>Пешком</small><strong>${distance}</strong></div><div><small>Без остановок</small><strong>≈ ${time}</strong></div>`;
     if(fit)zoomToFeature({type:"MultiPoint",coordinates:trip.line.concat(trip.stops.map(p=>[+p.lng,+p.lat]))},.72,20000);
     scheduleOverlay();
   }catch(error){
@@ -92,6 +106,10 @@ function openCityTrip(c,places){
   if(all.length<2)return status("Нужны два места с координатами",3000);
   const body=$("#pbody");
   if(TILES&&(basemap==="none"||!tilesOk))setBasemap("otm");
+  const observer=new MutationObserver(()=>{
+    if(cityTrip?.observer===observer&&!cityTrip.panel.isConnected)closeCityTrip();
+  });
+  observer.observe(body,{childList:true});
   const cache=new Map();
   let list=tripOrder(all), days=1, day=0;
   if(MOB())setSheet("half");
@@ -104,10 +122,10 @@ function openCityTrip(c,places){
     body.innerHTML=`<section class="trip">
       <button class="btn small" data-do="back">← К городу</button>
       <h2>${esc(c[0])} · Маршрут</h2>
+      <div class="trip-summary" role="status">${tripWalker} Строим пеший маршрут…</div>
       <div class="trip-links"><label>Дней <select class="btn small" id="tripDays">${Array.from({length:Math.min(14,Math.floor(list.length/2))},(_,i)=>`<option ${i+1===days?"selected":""}>${i+1}</option>`).join("")}</select></label>
       <button class="btn small" data-do="sort">По близости от первой</button></div>
       ${days>1?`<div class="trip-links">${Array.from({length:days},(_,i)=>`<button class="btn small" data-do="day" data-i="${i}" aria-pressed="${day===i}">День ${i+1}</button>`).join("")}</div>`:""}
-      <p role="status">Строим пеший маршрут…</p>
       <small><a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM · FOSSGIS</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Исправить карту</a></small>
       ${tripDirections(stops)}
       ${stops.map((p,j)=>{
@@ -117,12 +135,12 @@ function openCityTrip(c,places){
       }).join("")}
       <button class="btn small" data-do="reset">Вернуть исходный маршрут</button>
       </section>`;
-    cityTrip={key:cityKey(c),panel:body.querySelector(".trip"),stops};
+    cityTrip={city:c,observer,key:cityKey(c),panel:body.querySelector(".trip"),stops};
     cityTrip.panel.onclick=e=>{
       const b=e.target.closest("[data-do]");
       if(!b)return;
       const a=b.dataset.do,i=Number(b.dataset.i);
-      if(a==="back"){stopTripRequest();cityTrip=null;renderCity(c);scheduleOverlay();return}
+      if(a==="back"){closeCityTrip(true);return}
       if(a==="reset") {list=tripOrder(all);day=0;days=1}
       if(a==="sort")list=tripOrder(list);
       if(a==="day")day=i;
@@ -141,14 +159,12 @@ function openCityTrip(c,places){
   }
   show(true);
   body.scrollTop=0;
+  $("#panel").scrollTop=0;
 }
 
 function drawCityTrip(){
   if(!cityTrip||!cityTrip.panel.isConnected||S.sel.type!=="city"||S.sel.key!==cityTrip.key){
-    stopTripRequest();
-    cityTrip=null;
-    overlay.select(".trip-map").remove();
-    gWarn.style("display",null);
+    closeCityTrip();
     return false;
   }
   for(const g of [gPins,gCities,gWarn])g.style("display","none");

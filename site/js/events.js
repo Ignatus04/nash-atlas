@@ -114,7 +114,7 @@ $("#importBtn").onclick=()=>{if(S.db&&!S.canWrite){status("У тебя дост�
 $("#impCancel").onclick=()=>$("#impModal").classList.remove("on");
 $("#impFile").onchange=async e=>{$("#impInfo").innerHTML="<p>Читаю файл…</p>";try{impItems=await readImport([...e.target.files]);renderImp()}catch(x){$("#impInfo").innerHTML=`<p class="err">Не получилось прочитать файл. Подойдёт архив Takeout или .csv/.json из него.</p>`}};
 $("#impGo").onclick=runImport;
-$("#sheetToggle").onclick=()=>{$("#panel").classList.toggle("min");$("#sheetToggle").textContent=$("#panel").classList.contains("min")?"▴":"▾"};
+$("#sheetToggle").onclick=()=>{if(cityTrip)closeCityTrip(true);$("#panel").classList.toggle("min");$("#sheetToggle").textContent=$("#panel").classList.contains("min")?"▴":"▾"};
 $("#lbX").onclick=closeLB; $("#lbP").onclick=()=>openLB(lbI-1); $("#lbN").onclick=()=>openLB(lbI+1);
 $("#lb").addEventListener("click",e=>{if(e.target.id==="lb")closeLB()});
 document.addEventListener("keydown",e=>{if($("#lb").classList.contains("on")){if(e.key==="ArrowLeft")openLB(lbI-1);if(e.key==="ArrowRight")openLB(lbI+1)}});

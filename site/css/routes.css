@@ -8,3 +8,14 @@
 .trip-stop span{flex:1;overflow-wrap:anywhere;font-size:14px}
 .trip-stop .btn{padding:0;width:34px;height:36px;font-size:18px}
 .trip-stop button:disabled{opacity:.35}
+#cityTrip{display:flex;align-items:center;gap:12px;width:100%;margin:16px 0 8px;padding:14px 18px;background:#ff9057;color:#101e31;border:0;border-radius:15px;font-size:17px;font-weight:800;box-shadow:0 5px 16px #ff905721}
+#cityTrip:hover{background:#ffab7b}
+#cityTrip span{margin-left:auto;font-size:22px}
+#cityTrip svg,.trip-summary svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trip-info{margin:0 0 16px;color:#b9c9df;line-height:1.35}
+.trip-summary{display:flex;align-items:center;gap:12px;padding:14px 12px;margin:12px 0 16px;border:1px solid #39536e;border-radius:16px;background:#192e47;color:#fff}
+.trip-summary svg{background:#ff9057;color:#101e31;border-radius:50%;padding:6px;box-sizing:content-box}
+.trip-summary div{flex:1}
+.trip-summary div+div{padding-left:12px;border-left:1px solid #ffffff30;flex:1.4}
+.trip-summary small{display:block;color:#bfd0e4;font-size:12px}
+.trip-summary strong{display:block;font-size:clamp(17px,5vw,21px);line-height:1.35;font-variant-numeric:tabular-nums}

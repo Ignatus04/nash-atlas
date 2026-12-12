@@ -23,10 +23,10 @@ async function boot(){
   setupProjection(); setupZoom(); drawBase(); scheduleOverlay(); renderHome();
   if(TILES){
     $("#mapwrap").classList.add("tilesavail");
-    renderBM=()=>{$("#bmsel").innerHTML=`<button id="preciseDisplay" aria-pressed="${preciseDisplay}">Точные границы: ${preciseDisplay?"вкл":"выкл"}</button> <button data-bm="${basemap==="otm"?"none":"otm"}" aria-pressed="${basemap==="otm"}" title="Топографическая подложка OpenTopoMap">${basemap==="otm"?"Подложка: вкл":"Подложка: выкл"}</button>`;
+    renderBM=()=>{$("#bmsel").innerHTML=`<button id="preciseDisplay" aria-pressed="${preciseDisplay}">Точные границы: ${preciseDisplay?"вкл":"выкл"}</button>`;
       $("#preciseDisplay").onclick=togglePreciseDisplay;
       $("#mapwrap").classList.toggle("tiled",!!BASEMAPS[basemap].url);
-      document.querySelectorAll("[data-bm]").forEach(b=>b.onclick=()=>setBasemap(b.dataset.bm))};
+    };
     renderBM(); drawTiles();
   }
   // Region geometry is requested by country selection or search, not by a timer.

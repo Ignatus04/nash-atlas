@@ -41,12 +41,12 @@ function renderProfile(){
   const acct=CLOUD?(u?`<section class="blk"><h2>Аккаунт</h2><div class="pf-acct" id="pfAcct"></div></section>`
       :`<section class="blk"><h2>Аккаунт</h2><p class="pv-lead">Войдите, чтобы карта сохранялась в аккаунте, открывалась на всех ваших устройствах и ею можно было поделиться.</p><button class="btn primary pf-wide" id="pfLogin">Войти</button></section>`)
     :`<section class="blk"><h2>Ваши данные</h2><p class="pv-lead">Места, заметки и фото хранятся в этом браузере. Чтобы перенести их на другое устройство, скачайте копию и загрузите её там.</p><div class="pv-acts"><button class="btn" id="pfOut">${ic("down",17)}<span>Скачать копию</span></button><button class="btn" id="pfIn">${ic("up",17)}<span>Загрузить копию</span></button></div></section>`;
-  const tiles=TILES?`<button class="ap-item" id="pfBm" role="switch" aria-checked="${basemap==="otm"}">${ic("layers")}<span>Подложка с рельефом<small>Горы, дороги и города. Грузится дольше</small></span><span class="sw-t" aria-hidden="true"></span></button>`:"";
+
   $("#pbody").innerHTML=`<div class="p-head"><h1>Профиль</h1></div>${acct}
     <section class="blk"><h2>Поделиться</h2><button class="ap-item" id="pfCard">${ic("share")}<span>Картинка для сторис<small>Сколько стран и мест вы хотите посетить</small></span></button>${CLOUD?`<button class="ap-item" id="pfInv">${ic("user")}<span>Пригласить друзей<small>Отмечать места на одной карте вместе</small></span></button>`:""}</section>
     <section class="blk"><h2>Добавлять места</h2><button class="ap-item" data-yandex-import>Импорт списка Яндекс Карт</button><button class="ap-item" id="pfFromMaps">${ic("pin")}<span>Из Google Карт и Яндекс Карт<small>Прямо из приложения на телефоне, через «Поделиться»</small></span></button></section>
     <section class="blk"><h2>Паспорта</h2><button class="ap-item" id="pfPass">${ic("passport")}<span>${esc(S.pass.map(pName).join(", "))}<small>По ним раскрашена карта въезда</small></span><span class="pb-flags">${S.pass.map(p=>flagImg(p)).join("")}</span></button></section>
-    ${tiles?`<section class="blk"><h2>Карта</h2>${tiles}<button class="ap-item" id="pfPrecise" role="switch" aria-checked="${preciseDisplay}">${ic("layers")}<span>Точные границы<small>Могут замедлить карту</small></span><span class="sw-t" aria-hidden="true"></span></button></section>`:""}
+    ${TILES?`<section class="blk"><h2>Карта</h2><button class="ap-item" id="pfPrecise" role="switch" aria-checked="${preciseDisplay}">${ic("layers")}<span>Точные границы<small>Могут замедлить карту</small></span><span class="sw-t" aria-hidden="true"></span></button></section>`:""}
     <section class="blk"><h2>Приложение</h2>${installEntry()}<p class="hint">${appInstalled()?"Вы открыли установленное приложение. ":""}Для работы нужен интернет.</p></section>
     <section class="blk"><h2>Помощь</h2><button class="ap-item" id="pfGuide">${ic("help")}<span>Как пользоваться</span></button><a class="ap-item" href="/terms.html">${ic("doc")}<span>Пользовательское соглашение</span></a><a class="ap-item" href="/privacy.html">${ic("doc")}<span>Политика обработки данных</span></a>${consentUsed()?`<button class="ap-item" id="pfCk">${ic("check")}<span>Настройки cookie<small>Счётчик посещений и реклама</small></span></button>`:""}</section>`;
   if(u){const box=$("#pfAcct");box.innerHTML=acctMenuHTML();bindAcctMenu(box,()=>{},()=>renderProfile())}
@@ -54,6 +54,6 @@ function renderProfile(){
   on("pfLogin",openLogin); on("pfOut",exportBackup); on("pfIn",importBackup);
   on("pfPass",()=>openPassports(true)); on("pfGuide",()=>openGuide(0)); on("pfCk",openCookieSettings); on("pfCard",shareCard); on("pfInv",invitePeople); on("pfFromMaps",openFromMapsHelp);
   on("pfPrecise",()=>{togglePreciseDisplay();renderProfile()});
-  on("pfBm",()=>{setBasemap(basemap==="otm"?"none":"otm");renderProfile()});
+
   updateTabs();
 }

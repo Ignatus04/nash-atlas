@@ -5,9 +5,9 @@ const BASEMAPS={
   none:{name:"Без подложки"}
 };
 let renderBM=()=>{};
-function setBasemap(bm){basemap=bm;try{localStorage.setItem("atlas-basemap",basemap)}catch(e){}tilesErr=0;tilesLoaded=0;tilesOk=true;$("#tilePane").innerHTML="";tileEls.clear();renderBM();drawTiles();scheduleOverlay()}
-// the topo base map is off until the person turns it on (it is heavy on phones and slow to load); the choice is remembered
-let basemap=(()=>{try{return localStorage.getItem("atlas-basemap")==="otm"?"otm":"none"}catch(e){return "none"}})();
+function setBasemap(bm){basemap=bm;tilesErr=0;tilesLoaded=0;tilesOk=true;$("#tilePane").innerHTML="";tileEls.clear();renderBM();drawTiles();scheduleOverlay()}
+// Only the active walking planner owns the basemap.
+let basemap="none";
 let tilesOk=true, tilesErr=0, tilesLoaded=0;
 let tileZFix=null;           // tile zoom frozen while the map moves
 function tileZFor(k){const world=2*Math.PI*proj.scale()*k*(window.devicePixelRatio>1?1.5:1);return Math.max(1,Math.min(BASEMAPS[basemap].max||18,Math.round(Math.log2(world/256))))}
