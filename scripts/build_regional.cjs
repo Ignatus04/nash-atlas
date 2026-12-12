@@ -39,9 +39,38 @@ function simplify(arc, tolerance) {
     return delta;
   });
 }
-for (const name of fs.readdirSync(path.join(root,"borders"))) {
-  const topology=JSON.parse(fs.readFileSync(path.join(root,"borders",name),"utf8"));
-  const tolerance=0.003/Math.max(...topology.transform.scale);
-  topology.arcs=topology.arcs.map(arc=>simplify(arc,tolerance));
-  fs.writeFileSync(path.join(target,name),JSON.stringify(topology));
+// A small ring can flip winding after simplification. D3 then fills the
+// complement of the island, covering the whole map. Restore original arcs
+// (including shared ones) and recheck all affected polygons before publishing.
+const topojson=require("topojson-client");
+async function build(){
+  const {geoArea}=await import("d3");
+  const ringArea=(t,ring)=>geoArea(topojson.feature(t,{type:"Polygon",arcs:[ring]}));
+  for (const name of fs.readdirSync(path.join(root,"borders"))) {
+    const source=JSON.parse(fs.readFileSync(path.join(root,"borders",name),"utf8"));
+    const tolerance=0.003/Math.max(...source.transform.scale);
+    const topology={...source,arcs:source.arcs.map(arc=>simplify(arc,tolerance))};
+    const rings=[];
+    for(const g of source.objects.countries.geometries){
+      const polygons=g.type==="Polygon"?[g.arcs]:g.arcs;
+      for(const polygon of polygons)for(const ring of polygon)rings.push(ring);
+    }
+    let changed;
+    do{
+      changed=false;
+      for(const ring of rings){
+        const indices=ring.map(i=>i<0?~i:i);
+        if(indices.every(i=>topology.arcs[i]===source.arcs[i]))continue;
+        const area=ringArea(topology,ring);
+        if(area>0 && (area>2*Math.PI)===(ringArea(source,ring)>2*Math.PI))continue;
+        for(const i of indices)topology.arcs[i]=source.arcs[i];
+        changed=true;
+      }
+    }while(changed);
+    for(const feature of topojson.feature(topology,topology.objects.countries).features){
+      if(!(geoArea(feature)<2*Math.PI))throw Error("Invalid regional fill: "+name+" "+feature.properties.k);
+    }
+    fs.writeFileSync(path.join(target,name),JSON.stringify(topology));
+  }
 }
+build().catch(error=>{console.error(error);process.exitCode=1});
