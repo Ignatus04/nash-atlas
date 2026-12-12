@@ -1,7 +1,6 @@
 "use strict";
-// The first screen uses a compact, shared-arc OSM partition. Fetch the detailed
-// partition at regional zoom in Europe and at close zoom elsewhere. Drawing
-// and hit testing always switch together, using the same native shared edges.
+// Keep the overview at every zoom. Marker flags still use full-resolution data.
+const preciseDisplay=false;
 let detailedBordersP, detailedBordersTimer, borderIndex;
 const borderGroups=new Map();
 let displayedBorders="", borderJob;
@@ -34,7 +33,7 @@ async function markerCountry(lat,lng){
   return "";
 }
 function scheduleDetailedBorders(){
-  if(!window.ATLAS_VER)return;
+  if(!preciseDisplay||!window.ATLAS_VER)return;
   clearTimeout(detailedBordersTimer);
   detailedBordersTimer=setTimeout(()=>{
     if(!document.body.classList.contains("moving"))ensureDetailedBorders();
@@ -108,6 +107,7 @@ function trimBorderCache(needed){
   }
 }
 function ensureDetailedBorders(){
+  if(!preciseDisplay)return Promise.resolve();
   if(detailedBordersP)return detailedBordersP;
   if(T.k<EUROPE_BORDER_ZOOM){
     if(displayedBorders)rebuildDetailedCountries([]);
