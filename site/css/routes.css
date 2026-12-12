@@ -1,0 +1,10 @@
+.trip-map{pointer-events:none;font:bold 12px sans-serif}
+.trip h2{margin:18px 0}
+.trip p{font-size:13px;line-height:1.45;color:#b9c9df}
+.trip-links,.trip-stop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.trip-links [aria-pressed=true],.trip-stop b{background:#ff9057;color:#101e31}
+.trip-stop{flex-wrap:nowrap;border-top:1px solid #ffffff20;padding-top:10px}
+.trip-stop b{border-radius:50%;min-width:26px;line-height:26px;text-align:center;font-size:13px}
+.trip-stop span{flex:1;overflow-wrap:anywhere;font-size:14px}
+.trip-stop .btn{padding:0;width:34px;height:36px;font-size:18px}
+.trip-stop button:disabled{opacity:.35}

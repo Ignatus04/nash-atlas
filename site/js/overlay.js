@@ -22,7 +22,7 @@ function zoomToPoint(lat,lng,k=60){
 }
 let ovPending=false;
 function scheduleOverlay(){if(ovPending)return;ovPending=true;requestAnimationFrame(()=>{ovPending=false;drawOverlay()})}
-function drawOverlay(){if(TILES)drawTiles(true);drawFound();const home=!S.area;gAreas.style("display","none");gCities.style("display",home?"none":null);gPins.style("display",home?"none":null);if(home)return;const occ=[];drawPins(occ);drawCities(occ);drawWarn()}
+function drawOverlay(){if(TILES)drawTiles(true);drawFound();if(drawCityTrip())return;const home=!S.area;gAreas.style("display","none");gCities.style("display",home?"none":null);gPins.style("display",home?"none":null);if(home)return;const occ=[];drawPins(occ);drawCities(occ);drawWarn()}
 // Kosovo ↔ Serbia: the one border where the order of the trip matters
 const WARN=[{id:"ks",lat:42.989,lng:21.215,k:"XK",title:"Косово → Сербия",text:"Если въехать в Косово из Албании, Северной Македонии или через аэропорт Приштины, а выехать в Сербию, Сербия может не пустить: такой въезд она считает незаконным пересечением своей границы. Из Сербии в Косово и обратно — обычно без проблем."}];
 function drawWarn(){
