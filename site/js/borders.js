@@ -2,8 +2,15 @@
 // The first screen uses a compact, shared-arc OSM partition. Fetch the detailed
 // partition at regional zoom in Europe and at close zoom elsewhere. Drawing
 // and hit testing always switch together, using the same native shared edges.
-let detailedBordersP, detailedBordersTimer, detailedBordersRetry=0, borderIndex;
+let detailedBordersP, detailedBordersTimer, borderIndex;
 const borderGroups=new Map();
+let displayedBorders="", borderJob;
+function cancelBorderJob(){
+  clearTimeout(detailedBordersTimer);
+  borderJob?.abort();
+  borderJob=null;
+  detailedBordersP=null;
+}
 const EUROPE_BORDER_COUNTRIES=new Set('AX FO GG GI IM JE SJ AD AL AM AT AZ BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GE GR HR HU IE IS IT KZ LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM TR UA VA XK'.split(' '));
 const EUROPE_BORDER_ZOOM=2, WORLD_BORDER_ZOOM=12;
 function requestedBorderGroups(visible,k,index){
@@ -16,7 +23,7 @@ function togglePreciseDisplay(){
         preciseDisplay=!preciseDisplay;
         try{localStorage.setItem("atlas-precise-display",preciseDisplay?"on":"off")}catch{}
         if(preciseDisplay)scheduleDetailedBorders();
-        else if(S.borderOverview){borderGroups.clear();rebuildDetailedCountries()}
+        else {cancelBorderJob();borderGroups.clear();if(S.borderOverview)rebuildDetailedCountries([])}
         renderBM();
       }
 async function markerCountry(lat,lng){
@@ -25,7 +32,7 @@ async function markerCountry(lat,lng){
   const lon=normLon(lng),size=index.cellDegrees;
   const x=Math.floor((lon+180)/size),y=Math.min(180/size-1,Math.floor((lat+90)/size));
   for(const id of index.cells[x+":"+y]||[]){
-    let features=borderGroups.get(id)?.features;
+    let features=borderGroups.get("borders/"+id)?.features;
     if(!features){
       // Worldview application modifies the topology. Keep marker lookups independent of the renderer.
       const topology=await loadData("borders/"+id);
@@ -37,9 +44,11 @@ async function markerCountry(lat,lng){
   return "";
 }
 function scheduleDetailedBorders(){
-  if(!preciseDisplay||!window.ATLAS_VER||detailedBordersP||T.k<EUROPE_BORDER_ZOOM||Date.now()<detailedBordersRetry)return;
+  if(!preciseDisplay||!window.ATLAS_VER)return;
   clearTimeout(detailedBordersTimer);
-  detailedBordersTimer=setTimeout(()=>{if(T.k>=EUROPE_BORDER_ZOOM)ensureDetailedBorders()},250);
+  detailedBordersTimer=setTimeout(()=>{
+    if(!document.body.classList.contains("moving"))ensureDetailedBorders();
+  },120);
 }
 function visibleBorderGroups(){
   const size=borderIndex.cellDegrees,nx=360/size,ny=180/size;
@@ -61,8 +70,9 @@ function indexBorderPolygons(features){
   }
   return hits;
 }
-function rebuildDetailedCountries(){
-  const base=S.borderOverview,entries=[...borderGroups.values()],detailed=entries.flatMap(e=>e.features);
+function rebuildDetailedCountries(entries){
+  displayedBorders=entries.map(e=>e.key).join(",");
+  const base=S.borderOverview,detailed=entries.flatMap(e=>e.features);
   S.detailedKeys=new Set(detailed.map(f=>f.properties.k));S.detailedBorders=!!entries.length;
   S.countries=[...base.countries.filter(f=>!S.detailedKeys.has(f.properties.k)),...detailed];S.cByK.clear();S.gb=null;
   S.countries.forEach(f=>{const r=S.meta[f.properties.k]?.ru;if(r)f.properties.ru=r;const prev=S.cByK.get(f.properties.k);if(!prev||prev.properties.small&&!f.properties.small)S.cByK.set(f.properties.k,f)});
@@ -78,36 +88,78 @@ function rebuildDetailedCountries(){
   }
   path.digits(7);selOl.clear();seamP.clear();seamC.clear();drawBase();renderAll();scheduleOverlay();
 }
+async function loadBorderGroup(key,signal){
+  const id=key.split("/")[1];
+  const response=await fetch(resourceUrl("data/"+key+".json"),{signal});
+  if(!response.ok)throw new Error(key+" "+response.status);
+  const topology=await response.json();
+  signal.throwIfAborted();
+  const object=topology.objects.countries;
+  const ids=new Set(object.geometries.map(g=>g.properties.k));
+  const state={};
+  applyWorldview(topology,S.wv,S.view.cc,state);
+  const features=topojson.feature(topology,object).features;
+  const hits=indexBorderPolygons(features);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  signal.throwIfAborted();
+  for(const feature of features)countryShape(feature);
+  const mesh=pair=>topojson.mesh(topology,object,(a,b)=>a!==b&&[a.properties.k,b.properties.k].sort().join()===pair);
+  return {key,ids,state,features,hits,used:Date.now(),vertices:borderIndex.groups[id].vertices,
+    front:ids.has("XU")?mesh("UA,XU"):null,ks:ids.has("XK")?mesh("RS,XK"):null};
+}
+function trimBorderCache(needed){
+  let vertices=[...borderGroups.values()].reduce((sum,g)=>sum+g.vertices,0);
+  for(const group of [...borderGroups.values()].sort((a,b)=>a.used-b.used)){
+    if(borderGroups.size<=20&&vertices<=1200000)break;
+    if(!needed.has(group.key)){
+      borderGroups.delete(group.key);
+      vertices-=group.vertices;
+    }
+  }
+}
 function ensureDetailedBorders(){
-  if(!preciseDisplay||T.k<EUROPE_BORDER_ZOOM)return Promise.resolve();
+  if(!preciseDisplay)return Promise.resolve();
   if(detailedBordersP)return detailedBordersP;
+  if(T.k<EUROPE_BORDER_ZOOM){
+    if(displayedBorders)rebuildDetailedCountries([]);
+    trimBorderCache(new Set());
+    return Promise.resolve();
+  }
+  const job=borderJob=new AbortController();
+  const {signal}=job;
   detailedBordersP=(async()=>{
-    borderIndex=borderIndex||await getData('border-index');if(T.k<EUROPE_BORDER_ZOOM)return;
-    const needed=requestedBorderGroups(visibleBorderGroups(),T.k,borderIndex),missing=[...needed].filter(id=>!borderGroups.has(id));
-    for(const id of needed)if(borderGroups.has(id))borderGroups.get(id).used=Date.now();
-    if(!missing.length)return;
+    borderIndex ||= await getData("border-index");
+    signal.throwIfAborted();
+    const level=T.k>=WORLD_BORDER_ZOOM?"borders":"borders-regional";
+    const ids=requestedBorderGroups(visibleBorderGroups(),T.k,borderIndex);
+    const keys=[...ids].sort().map(id=>level+"/"+id);
+    if(keys.join(",")===displayedBorders)return;
+    const needed=new Set(keys);
+    const missing=keys.filter(key=>!borderGroups.has(key));
+    let next=0;
+    async function prepare(){
+      while(next<missing.length){
+        const key=missing[next++];
+        const group=await loadBorderGroup(key,signal);
+        signal.throwIfAborted();
+        borderGroups.set(key,group);
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(3,missing.length)},prepare));
+    signal.throwIfAborted();
     if(!S.borderOverview)S.borderOverview={countries:S.countries.slice(),safeParts:S.safeParts,contested:S.contested,flagExcludedAreas:S.flagExcludedAreas,front:S.front,ksBorder:S.ksBorder};
-    const loaded=[];let next=0;
-    // Limit concurrent downloads when a regional view contains many countries.
-    await Promise.all(Array.from({length:Math.min(4,missing.length)},async()=>{while(next<missing.length){
-      const id=missing[next++];
-      if(!preciseDisplay||T.k<EUROPE_BORDER_ZOOM||!visibleBorderGroups().has(id))continue;
-      const name='borders/'+id,ct=await getData(name),o=ct.objects[Object.keys(ct.objects)[0]],ids=new Set(o.geometries.map(g=>g.properties.k));
-      const state={};applyWorldview(ct,S.wv,S.view.cc,state);dataRequests.delete(name);
-      const features=topojson.feature(ct,o).features;
-      const hits=indexBorderPolygons(features);
-      // Prepare each arriving group before swapping the visible partition.
-      for(const feature of features)countryShape(feature);
-      loaded.push({id,ids,state,features,hits,used:Date.now(),vertices:borderIndex.groups[id].vertices,
-        front:ids.has('XU')?topojson.mesh(ct,o,(a,b)=>a!==b&&[a.properties.k,b.properties.k].sort().join()==='UA,XU'):null,
-        ks:ids.has('XK')?topojson.mesh(ct,o,(a,b)=>a!==b&&[a.properties.k,b.properties.k].sort().join()==='RS,XK'):null});
-      await new Promise(resolve=>setTimeout(resolve,0));
-    }}));
-    if(!preciseDisplay||!loaded.length)return;
-    for(const e of loaded)borderGroups.set(e.id,e);
-    let vertices=[...borderGroups.values()].reduce((n,e)=>n+e.vertices,0);
-    for(const e of [...borderGroups.values()].sort((a,b)=>a.used-b.used))if(!needed.has(e.id)&&(borderGroups.size>12||vertices>1000000)){borderGroups.delete(e.id);vertices-=e.vertices}
-    rebuildDetailedCountries();
-  })().catch(e=>{detailedBordersRetry=Date.now()+30000;console.warn('detailed borders',e)}).finally(()=>{detailedBordersP=null;if(borderIndex&&T.k>=EUROPE_BORDER_ZOOM&&[...requestedBorderGroups(visibleBorderGroups(),T.k,borderIndex)].some(id=>!borderGroups.has(id)))scheduleDetailedBorders()});
+    const entries=keys.map(key=>borderGroups.get(key));
+    for(const entry of entries)entry.used=Date.now();
+    trimBorderCache(needed);
+    rebuildDetailedCountries(entries);
+  })().catch(error=>{
+    if(signal.aborted)return;
+    job.abort();
+    trimBorderCache(new Set(displayedBorders.split(",")));
+    console.warn("detailed borders",error);
+    detailedBordersTimer=setTimeout(scheduleDetailedBorders,15000);
+  }).finally(()=>{
+    if(borderJob===job){borderJob=null;detailedBordersP=null}
+  });
   return detailedBordersP;
 }

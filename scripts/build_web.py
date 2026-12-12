@@ -1,6 +1,7 @@
 """Build the website version of Наш атлас into /home/claude/web:
 index.html + app.js + app.css, self-hosted libraries and fonts, data/*.json loaded on demand,
 web app manifest and a service worker (works offline for what has been opened)."""
+import subprocess
 import json, re, os, shutil, hashlib, base64, gzip, zipfile, html as htmltools
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 S=ROOT+'site/'; SRC=ROOT+'web-src/'; OUT=ROOT+'web/'
@@ -64,6 +65,7 @@ for f in sorted(os.listdir(S+'geodata/borders')):
     raw=gzip.decompress(open(S+'geodata/borders/'+f,'rb').read())
     open(OUT+'data/borders/'+f[:-3],'wb').write(raw)
     sizes['borders/'+f[:-3]]=len(raw)
+subprocess.run(['node', ROOT+'scripts/build_regional.cjs', OUT+'data'], check=True)
 with zipfile.ZipFile(OUT+'borders-odbl.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
     for f in sorted(os.listdir(OUT+'data/borders')): archive.write(OUT+'data/borders/'+f,'borders/'+f)
     for f in ('border-index.json','boundary-sources.json'): archive.write(OUT+'data/'+f,f)

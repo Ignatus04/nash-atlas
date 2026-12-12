@@ -149,7 +149,7 @@ function setupZoom(){
   zoom=d3.zoom().scaleExtent([kMin(),TILES?60000:900]);
   if(TILES) zoom.constrain(t=>clampT(t)); else zoom.translateExtent([[-W*0.2,-H*0.2],[W*1.2,H*1.2]]);
   zoom
-    .on("start",e=>{if(e.sourceEvent&&MOB()&&sheet.state!=="peek"&&e.sourceEvent.type!=="wheel")setSheet("peek");clearTimeout(moveEndT);document.body.classList.add("moving");killBlur();if(TILES&&tileZFix==null)tileZFix=tileZFor(T.k)})
+    .on("start",e=>{cancelBorderJob();if(e.sourceEvent&&MOB()&&sheet.state!=="peek"&&e.sourceEvent.type!=="wheel")setSheet("peek");clearTimeout(moveEndT);document.body.classList.add("moving");killBlur();if(TILES&&tileZFix==null)tileZFix=tileZFor(T.k)})
     .on("zoom",e=>{const wrap=TILES&&Math.round((viewC(T)-viewC(e.transform))/mercW())!==0;shiftT0(T,e.transform);T=e.transform;if(wrap)renderAll();else svgMove();if(blurEl)killBlur();moveOverlay();hideTip()})
     .on("end",e=>{if(e.sourceEvent&&T.k>=DETAIL_K&&window.ATLAS_VER)ensureAllCities().catch(x=>console.warn("cities",x));if(TILES){const c=clampT(T);if(c!==T){zt.property("__zoom",c);shiftT0(T,c);T=c;svgMove();moveOverlay()}}clearTimeout(moveEndT);moveEndT=setTimeout(()=>{renderAll();svg.classed("moving",false);world.classed("moving",false);document.body.classList.remove("moving");if(pendingAreas){pendingAreas=false;if(!S.area)gAreas.style("display",null).transition().duration(REDUCED?0:450).style("opacity",1)}updateFocusBlur();d3.selectAll("#dfHatch,.zh").attr("patternTransform",`rotate(45) scale(${1/T.k})`);tileZFix=null;if(TILES)drawTiles(true);scheduleOverlay()},90)});
   zoom.filter(e=>(!e.ctrlKey||e.type==="wheel")&&!e.button&&!!e.target.closest&&!!e.target.closest("#map,#ov,#tileLayer"));
