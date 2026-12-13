@@ -4,19 +4,76 @@ const comparePair = ["ES","PT"];
 function compareButton(k=""){
   return `<button class="btn small" data-compare="${esc(k)}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg>Сравнить страны<span aria-hidden="true">›</span></button>`;
 }
+// Eurostat prc_ppp_ind_1, 2024, PLI_EU27_2020 / A0111. EL mapped to GR.
+const hospitalityPrices={"BE":123.1,"BG":55.0,"CZ":73.5,"DK":149.1,"DE":110.7,"EE":98.1,"IE":128.0,"GR":86.6,"ES":84.1,"FR":109.5,"HR":96.0,"IT":108.6,"CY":89.4,"LV":91.7,"LT":85.3,"LU":122.7,"HU":68.9,"MT":87.3,"NL":120.5,"AT":109.6,"PL":93.9,"PT":75.0,"RO":70.6,"SI":89.0,"SK":90.2,"FI":125.6,"SE":117.9,"IS":162.4,"NO":139.1,"CH":169.6,"BA":58.8,"ME":66.7,"MK":50.6,"AL":52.3,"RS":68.6,"TR":67.0};
+const cmpMonths=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+let cmpClimate,cmpLoading=false,cmpEditing=false;
+const cmpCity=new Map();
+function compareClimateCard(k){
+  const options=cmpClimate?.[k];
+  if(!options?.length)return '<div class="cmpBlank">Нет климатических данных</div>';
+  const i=cmpCity.get(k)||0, [,temp,rain]=options[i];
+  const score=m=>Math.abs(temp[m]-19)+rain[m]/20;
+  const best=temp.map((_,m)=>m).sort((a,b)=>score(a)-score(b)).slice(0,3).sort((a,b)=>a-b);
+  return `<div class="cmpCity">
+    <select aria-label="Город для сравнения климата, ${esc(S.cByK.get(k)?.properties.ru||k)}" data-climate="${esc(k)}">
+    ${options.map(([name],j)=>`<option value="${j}" ${i===j?"selected":""}>${esc(name)}</option>`).join("")}</select>
+    ${best.map(m=>`<div class="cmpBest"><span>${cmpMonths[m]}</span><b>${cmpDegrees(temp[m])}</b></div>`).join("")}</div>`;
+}
+function cmpDegrees(t){return (t>0?"+":"")+t+" °C"}
+function cmpClimateBlock(){
+  if(!cmpClimate)return cmpLoading?"Загружаем климат…":'<button class="btn small" id="cmpRetry">Загрузить климат</button>';
+  const rows=comparePair.map(k=>cmpClimate[k]?.[cmpCity.get(k)||0]);
+  return `<div class="cmpPair">${comparePair.map(compareClimateCard).join("")}</div>
+    ${rows.some(Boolean)?`<details class="cmpYear"><summary>Все месяцы · температура и осадки</summary>
+    <table><thead><tr><th>Месяц</th>${rows.map(r=>`<th>${esc(r?.[0]||"—")}</th>`).join("")}</tr></thead><tbody>
+    ${cmpMonths.map((name,m)=>`<tr><th>${name}</th>${rows.map(r=>`<td>${r?`${cmpDegrees(r[1][m])} <small>${r[2][m]} мм</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`:""}
+    <p>Три месяца для прогулок по городу. Выше оцениваем температуру ближе к +19 °C и меньше осадков. Это средние за сутки в районе города за 1991–2020 годы, не прогноз.</p>`;
+}
+function loadCmpClimate(){
+  if(cmpLoading||cmpClimate)return;
+  cmpLoading=true;
+  getData("compare-climate").then(data=>{cmpClimate=data}).catch(()=>{}).finally(()=>{
+    cmpLoading=false;
+    if(document.getElementById("tripCompare").open&&!cmpEditing)renderComparison();
+  });
+}
+function cmpPriceBlock(){
+  const hotels=comparePair.every(k=>hospitalityPrices[k]>0);
+  const values=comparePair.map(k=>(hotels?hospitalityPrices:householdPrices2024)[k]);
+  const complete=values.every(v=>v>0);
+  const maximum=Math.max(1,...values.filter(v=>v>0));
+  const cheaper=values[0]<values[1]?0:1;
+  const delta=complete?Math.round(100*(1-values[cheaper]/maximum)):0;
+  const labels=comparePair.map(k=>esc(S.cByK.get(k)?.properties.ru||k));
+  const summary=!complete?"Недостаточно данных для сравнения":delta?
+    `${labels[cheaper]} · примерно на ${delta}% дешевле`:"Цены примерно одинаковые";
+  return `<section class="cmpBlock cmpMoney"><h3>${hotels?"Проживание и рестораны":"Повседневные расходы"}</h3>
+    <strong>${summary}</strong><div class="cmpPair">${values.map((v,i)=>`<div><b>${v>0?v.toLocaleString("ru-RU"):"Нет данных"}</b>
+    <div class="cmpBar"><i style="width:${v>0?v/maximum*100:0}%"></i></div></div>`).join("")}</div>
+    <p>${hotels?"Цены в отелях, кафе и ресторанах. Среднее по ЕС — 100.":"Нет общей статистики по отелям и ресторанам для этой пары. Сравниваем обычные покупки и услуги местных жителей. США — 100."} Индекс за 2024 год. Чем ниже, тем дешевле. Реальные расходы зависят от города и сезона. Перелёт сюда не входит.</p></section>`;
+}
 function renderComparison(){
   const dialog=document.getElementById("tripCompare");
-  if(!dialog.open)return;
-  const rows=[
-    ["Въезд · "+S.pass.map(pName).join(", "), k=>ST[codeFor(k)]?.label],
-    ["Безопасность", k=>SAFE[safeOf(k)?.l]?.label],
-    ["Стоимость жизни · индекс цен", k=>householdPrices2024[k]],
-    ["Валюта", k=>S.meta[k]?.cur?.join(", ")],
-    ["Столица", k=>capitalRu(k)]
-  ];
-  document.getElementById("cmpFacts").innerHTML=rows.map(([title,value])=>
-    `<h3>${esc(title)}</h3><div class="cmpPair">${comparePair.map(k=>`<span>${esc(String(value(k)||"Нет данных"))}</span>`).join("")}</div>`
-  ).join("");
+  if(!dialog.open||cmpEditing)return;
+  const facts=document.getElementById("cmpFacts");
+  const expanded=facts.querySelector(".cmpYear")?.open;
+  const pair=fn=>`<div class="cmpPair">${comparePair.map(k=>`<div>${fn(k)}</div>`).join("")}</div>`;
+  const statusLabel=s=>s?`<span class="cmpBadge"><i style="background:${s.c}"></i>${esc(s.label)}</span>`:"Нет данных";
+  facts.innerHTML=`<section class="cmpBlock"><h3>Въезд · ${esc(S.pass.map(pName).join(", "))}</h3>
+    ${pair(k=>statusLabel(ST[codeFor(k)]))}
+    <h3>Безопасность</h3>${pair(k=>statusLabel(SAFE[safeOf(k)?.l]))}</section>
+    <section class="cmpBlock cmpWeather"><h3>Когда лучше ехать</h3>${cmpClimateBlock()}</section>
+    ${cmpPriceBlock()}
+    <section class="cmpBlock"><h3>Столица · валюта</h3>${pair(k=>esc([capitalRu(k),S.meta[k]?.cur?.join(", ")].filter(Boolean).join(" · ")||"Нет данных"))}</section>`;
+  if(expanded&&facts.querySelector(".cmpYear"))facts.querySelector(".cmpYear").open=true;
+  facts.querySelectorAll("select[data-climate]").forEach(select=>select.onchange=()=>{
+    cmpCity.set(select.dataset.climate,+select.value);
+    renderComparison();
+    facts.querySelectorAll("select[data-climate]").forEach(s=>{if(s.dataset.climate===select.dataset.climate)s.focus({preventScroll:true})});
+  });
+  const retry=facts.querySelector("#cmpRetry");
+  if(retry)retry.onclick=()=>{loadCmpClimate();renderComparison()};
 }
 function openComparison(k){
   const dialog=document.getElementById("tripCompare");
@@ -27,6 +84,7 @@ function openComparison(k){
   if(comparePair[0]===comparePair[1]||!S.cByK.has(comparePair[1]))comparePair[1]=countries.find(([code])=>code!==comparePair[0])[0];
   const inputs=Array.from(dialog.querySelectorAll("input"));
   function sync(){
+    cmpEditing=false;
     inputs.forEach((input,i)=>{
       input.value=countries.find(([code])=>code===comparePair[i])[1];
       input.parentElement.querySelector(".cc-flag").innerHTML=flagImg(comparePair[i]);
@@ -62,6 +120,7 @@ function openComparison(k){
     function choose(code){comparePair[i]=code;sync()}
     input.onfocus=()=>{sync();input.select();render()};
     input.oninput=()=>{
+      cmpEditing=true;
       input.parentElement.querySelector(".cc-flag").replaceChildren();
       document.getElementById("cmpFacts").replaceChildren();
       render(input.value);
@@ -83,6 +142,8 @@ function openComparison(k){
 
   });
   dialog.showModal();
+  dialog.scrollTop=0;
+  loadCmpClimate();
   sync();
 }
 document.addEventListener("click",event=>{

@@ -39,6 +39,11 @@ function drawTiles(final){
   const bm=BASEMAPS[basemap], on=!!bm.url&&tilesOk;
   svg.classed("hastiles",on); world.classed("hastiles",on); document.body.classList.toggle("hastiles",on); document.body.classList.toggle("tilesmode",!!bm.url);
   const pane=$("#tilePane");
+  const attribution=$("#attrib");
+  if(attribution.dataset.mode!==basemap){
+    attribution.dataset.mode=basemap;
+    attribution.innerHTML=`<a href="map-data.html" target="_blank" rel="noopener">Границы: © OpenStreetMap · Terrae · ODbL</a>${bm.attr?`<br>${esc(bm.attr)}<br><a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM · FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Исправить карту</a>`:""}`;
+  }
   if(!bm.url){pane.innerHTML="";tileEls.clear();applyOverlayOpacity();return}
   if(final){T0=T;pane.style.transform="none";drawPaneFocus()}
   const z=tileZ(), back=Math.max(1,z-4);
@@ -59,7 +64,6 @@ function drawTiles(final){
   for(const [key,img] of tileEls){ if(!keys.has(key)){ if(final) placeTile(img,img._d); img.classList.remove("f"); img.classList.add("s"); img._stale=true } else img._stale=false }
   if(!final) paneTransform();
   scheduleStaleSweep(final?1600:0);
-  $("#attrib").innerHTML=`<a href="map-data.html" target="_blank" rel="noopener">Границы: © OpenStreetMap · Terrae · ODbL</a>${bm.attr?`<br>${esc(bm.attr)}`:""}`;
   applyOverlayOpacity();
 }
 function scheduleStaleSweep(force){

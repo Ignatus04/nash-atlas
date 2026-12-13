@@ -1,14 +1,56 @@
-#tripCompare{box-sizing:border-box;width:min(540px,94vw);max-height:86vh;overflow:auto;padding:20px;border:1px solid #344962;border-radius:16px;background:#142238;color:#edf2fa;font:inherit}
-#tripCompare::backdrop{background:#091321bb}
-#tripCompare header,.cmpPair{display:flex;align-items:center;justify-content:space-between;gap:10px}
-#tripCompare h2{margin:0;font-size:22px}
+#tripCompare{box-sizing:border-box;width:min(660px,96vw);max-height:90vh;max-height:90dvh;overflow:auto;padding:0 20px 20px;border:1px solid #344962;border-radius:22px;background:#101d31;color:#edf2fa;font:inherit;overscroll-behavior:contain}
+#tripCompare::backdrop{background:#071224cd;backdrop-filter:blur(4px)}
+#tripCompare header,.cmpPair{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#tripCompare header{padding:18px 0 14px}
+#tripCompare h2{margin:0;font-size:22px;letter-spacing:-.4px}
+#tripCompare h3{margin:0 0 10px;font-size:15px;line-height:1.35;color:#e3edff}
+#tripCompare .cmpPair{align-items:flex-start}
 .cmpPair>*{flex:1;min-width:0;overflow-wrap:anywhere}
-.cmpPair input{box-sizing:border-box;min-width:0;width:100%;padding:8px 2px;border-radius:6px;font:inherit}
-#tripCompare h3,.cmpPair label,#tripCompare small{font-size:13px;color:#b4c3d5}
-#tripCompare h3{border-top:1px solid #35455a;padding-top:10px;margin:12px 0 5px}
-.cmpInput{display:flex;align-items:center;gap:6px}.cmpFlag{display:grid;place-items:center;flex:0 0 24px;height:24px}.cmpFlag .fimg{display:block;width:24px;height:24px;margin:0;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #ffffff26}.cmpError{display:block;color:#ffb099;font-size:12px}
-#tripCompare .cc-box .txt{padding-left:40px}#tripCompare .cc-list{font-size:14px}#tripCompare .cmpPair{align-items:flex-start}
+#tripCompare>.cmpPair{position:sticky;top:0;padding:8px 0 13px;background:#101d31;z-index:5;box-shadow:0 6px 12px -8px #081120}
+#tripCompare>.cmpPair>div{position:relative}
+#tripCompare .cc-box .txt{box-sizing:border-box;min-width:0;width:100%;padding:12px 4px 12px 39px;font:inherit;font-weight:700;border-radius:12px;background:#1a3043;border:1px solid #438d81;text-overflow:ellipsis}
+#tripCompare .cc-flag .fimg{width:21px;height:21px;object-fit:cover;border-radius:50%;display:block}
+#tripCompare .cc-box .txt:focus{outline:2px solid #b8ddff}
+#tripCompare>.cmpPair>div+div .txt{background:#1b304e;border-color:#48729e}
+#tripCompare label{display:block;color:#78dec2;font-size:12px;font-weight:700;margin-bottom:6px}
+#tripCompare>.cmpPair>div+div label{color:#8ac2ff}
+#tripCompare .cc-list{position:absolute;top:100%;left:0;right:0;background:#14243a;box-shadow:0 12px 24px #08142388;font-size:14px;z-index:6}
 #tripCompare a{color:#92cdff}
+.cmpBlock{border:1px solid #2c415b;background:#16263d;border-radius:16px;padding:16px;margin-bottom:12px;font-size:14px}
+#tripCompare .cmpPair+h3{margin-top:14px;border-top:1px solid #30435b;padding-top:14px}
+.cmpBadge{display:inline-flex;align-items:baseline;gap:7px;line-height:1.4;font-weight:600}
+.cmpBadge i{width:10px;height:10px;flex:none;border-radius:50%}
+.cmpWeather{background:linear-gradient(145deg,#1d354a,#16263d 75%)}
+.cmpCity select{box-sizing:border-box;width:100%;font:inherit;font-weight:700;appearance:auto;padding:8px;border:1px solid #405776;background:#102136;color:#fff;border-radius:9px;cursor:pointer;text-overflow:ellipsis}
+.cmpBest{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px 10px;margin-top:6px;background:#65d5ae16;color:#adecd9;border-radius:8px}
+.cmpCity+.cmpCity .cmpBest{background:#66aeff16;color:#b1d8ff}
+.cmpBest b{font-size:16px;color:#fff;white-space:nowrap}
+.cmpYear,.cmpSource{font-size:13px;margin-top:14px}
+#tripCompare summary{color:#b4d9ff;cursor:pointer;font-weight:600}
+.cmpYear table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:10px 0}
+.cmpYear th,.cmpYear td{text-align:center;border-bottom:1px solid #324562;padding:6px 0;overflow-wrap:anywhere}
+.cmpYear th:first-child{text-align:left;width:21%}
+.cmpYear small{color:#afc3df;white-space:nowrap}
+#tripCompare p,.cmpBlank{font-size:12px;line-height:1.55;color:#b9c9df;margin:12px 0 0}
+.cmpMoney strong{display:block;color:#ffbe8e;font-size:18px;margin:6px 0 12px}
+.cmpMoney b{font-size:16px}
+.cmpBar{border-radius:8px;height:7px;margin:6px 0;background:#0e1c30}
+.cmpBar i{display:block;height:100%;border-radius:inherit;background:#65d5ae}
+.cmpPair>div+div .cmpBar i{background:#80bbff}
+@media(max-width:520px){
+  #tripCompare{padding:0 10px 12px}
+  #tripCompare h2{font-size:17px}
+  #tripCompare header{gap:4px;padding:12px 0 6px}
+  #tripCompare header button{font-size:12px;padding:7px}
+  #tripCompare .cmpPair{gap:8px}
+  #tripCompare .cc-list{font-size:12px}
+  #tripCompare .cc-box .txt{font-size:13px;padding-left:32px}
+  #tripCompare .cc-flag{left:7px}
+  .cmpBlock{padding:11px;font-size:13px}
+  .cmpBest{padding:7px 5px}
+  .cmpBest b{font-size:14px}
+  .cmpYear small{display:block}
+}
 .btn[data-compare]{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:13px 16px;margin:12px 0 16px;border:1px solid #78dfc3;background:#60d4b0;color:#0c2431;font-size:16px;font-weight:800;border-radius:14px}
 .btn[data-compare]:hover{background:#87e6c8;color:#0c2431}
 .btn[data-compare] svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

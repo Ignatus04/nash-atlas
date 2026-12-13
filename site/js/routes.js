@@ -126,7 +126,6 @@ function openCityTrip(c,places){
       <div class="trip-links"><label>Дней <select class="btn small" id="tripDays">${Array.from({length:Math.min(14,Math.floor(list.length/2))},(_,i)=>`<option ${i+1===days?"selected":""}>${i+1}</option>`).join("")}</select></label>
       <button class="btn small" data-do="sort">По близости от первой</button></div>
       ${days>1?`<div class="trip-links">${Array.from({length:days},(_,i)=>`<button class="btn small" data-do="day" data-i="${i}" aria-pressed="${day===i}">День ${i+1}</button>`).join("")}</div>`:""}
-      <small><a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM · FOSSGIS</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Исправить карту</a></small>
       ${tripDirections(stops)}
       ${stops.map((p,j)=>{
         const i=start+j;
