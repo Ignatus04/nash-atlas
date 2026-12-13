@@ -8,7 +8,9 @@ function renderCity(c){
   $("#pbody").innerHTML=`
     ${crumbs(crumb)}
     <div class="p-head card-art"><div class="flag">${S.meta[iso]?.flag||""}</div><div class="grow"><h1>${esc(ru)}</h1><p>${esc([en!==ru?en:"",pop?"население около "+fmtPop(pop):""].filter(Boolean).join(" · "))}</p></div></div>
-    ${pl.length>=2?'<button class="btn" id="smartWalk"><span aria-hidden="true">✦</span><strong>Умный маршрут<small>Пешком и на транспорте · 1 день</small></strong><span aria-hidden="true">→</span></button><button class="btn" id="cityTrip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>Обычный конструктор<span aria-hidden="true">→</span></button><p class="trip-info"><small>Для расчёта пешего пути координаты мест (до 20 кандидатов в умном режиме) передаются <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> и сохраняются в журнале сервера.</small></p>':""}
+    <button class="btn" id="smartWalk"><span aria-hidden="true">✦</span><strong>Умный маршрут<small>Пешком и на транспорте · 1 день</small></strong><span aria-hidden="true">→</span></button>
+    ${pl.length>=2?'<button class="btn" id="cityTrip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>Обычный конструктор<span aria-hidden="true">→</span></button>':""}
+    <p class="trip-info"><small>Для расчёта пешего пути координаты мест (до 20 кандидатов в умном режиме) передаются <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> и сохраняются в журнале сервера. Для подбора достопримечательностей центр города передаётся Wikipedia.</small></p>
     ${cityDesc(c)?`<p class="lead-d">${esc(cityDesc(c))}</p>`:""}
     ${cityGalleryHTML()}
     ${entryMini(iso)}
