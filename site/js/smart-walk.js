@@ -22,7 +22,7 @@ function walkPool(c,all,theme,required=new Set()){
     const radius=distKm(c[2],c[3],+p.lat,+p.lng);
     const match=!!pattern?.test(title);
     const affinity=p.sight&&theme==="all"?Math.min(1,favourites[p.kind]*.35):0;
-    const bonus=affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
+    const bonus=(p.aiWhy?3:0)+affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
     const visit=walkThemes.culture[1].test(title)?75:walkThemes.nature[1].test(title)?40:30;
     const topic=p.sight&&theme==="all"?(/церков|собор|храм|church|cathedral/i.test(title)?"church":/театр|theat/i.test(title)?"theatre":/музе|museum/i.test(title)?"museum":p.kind):null;
     return {p,radius,match,bonus,visit,topic,required:required.has(p)};
@@ -100,7 +100,7 @@ function walkSchedule(plan,legs,pace,start){
       html+='<p class="walk-break">Общественный транспорт · '+i+' → '+(i+1)+'</p>'+tripDirections([plan[i-1].p,p],true);
     }else if(leg)html+='<small>↓ '+Math.round(leg.distance)+' м · '+walking+' мин пешком</small>';
     now+=walking;
-    html+='<div class="trip-stop"><b>'+(i+1)+'</b><span>'+esc(p.name)+'<small>'+(afterRide?'':walkClock(now)+' – '+walkClock(now+visit)+' · ')+visit+' мин'+(match?' · по интересам':'')+(p.sight?' · '+walkThemes[p.kind][0]+' · '+sightLink(p):'')+'</small></span></div>';
+    html+='<div class="trip-stop"><b>'+(i+1)+'</b><span>'+esc(p.name)+'<small>'+(afterRide?'':walkClock(now)+' – '+walkClock(now+visit)+' · ')+visit+' мин'+(match?' · по интересам':'')+(p.sight?' · '+walkThemes[p.kind][0]+' · '+sightLink(p):'')+'</small>'+(p.aiWhy?'<small class="walk-reason">✦ '+esc(p.aiWhy)+'</small>':'')+'</span></div>';
     now+=visit;
     return html;
   });
@@ -110,6 +110,8 @@ function openSmartWalk(c,places){
   const saved=places.filter(p=>p.lat!=null&&p.lng!=null&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180);
   const body=$("#pbody"),cache=new Map();
   const required=new Set();
+  let ai=false;
+  const beta=!!document.querySelector(".beta-badge")&&typeof CFG!=="undefined"&&!!CFG?.supabaseUrl;
   let all=saved,discover=saved.length<2,sights=null,searchFailed=false;
   let anchor=null,mixed=true,theme="all",pace="normal",start=600,lastPool,lastMatrix;
   if(TILES&&(basemap==="none"||!tilesOk))setBasemap("otm");
@@ -129,6 +131,7 @@ function openSmartWalk(c,places){
       ${anchor?`<p>Отдельная прогулка в районе «${esc(anchor.name)}»</p><button class="btn small" data-centre>Вернуться в центр</button>`:""}
       <div class="trip-links"><button class="btn small" data-mode="mixed" aria-pressed="${mixed}">Пешком + транспорт</button><button class="btn small" data-mode="foot" aria-pressed="${!mixed}">Только пешком</button></div>
       <button class="btn small" data-sights aria-pressed="${discover}">${discover?"✓ Достопримечательности Wikipedia":"✦ Что посмотреть в городе?"}</button>
+      ${beta?`<div class="walk-ai"><button class="btn small" data-ai aria-pressed="${ai}">${ai?"✓ Отключить ИИ":"✦ Подобрать с ИИ"}</button><small>Cloudflare · GPT-OSS-20B получит город, интерес и названия мест из Wikipedia.</small><div data-ai-result aria-live="polite"></div></div>`:""}
       <div data-sights-list></div>
       <details class="walk-choose"><summary>Выбрать обязательные места · ${required.size}</summary><div data-choice></div></details>
       <div class="walk-settings">
@@ -152,8 +155,13 @@ function openSmartWalk(c,places){
     panel.onclick=e=>{
       const near=e.target.closest("[data-near]");
       const mode=e.target.closest("[data-mode]"),add=e.target.closest("[data-add-stop]");
-      if(e.target.closest("[data-sights]")){
-        discover=!discover;
+      if(e.target.closest("[data-ai]")){
+        ai=!ai;
+        if(ai)discover=true;
+        build();
+      }
+      else if(e.target.closest("[data-sights]")){
+        discover=!discover;if(!discover)ai=false;
         if(!discover){for(const p of required)if(p.sight)required.delete(p);if(anchor?.sight)anchor=null}
         build();
       }
@@ -177,6 +185,24 @@ function openSmartWalk(c,places){
         if(!active())return;
         sights=found;searchFailed=false;
       }catch{if(!active())return;searchFailed=true}
+    }
+    for(const p of sights||[])delete p.aiWhy;
+    if(ai){
+      const target=panel.querySelector("[data-ai-result]");
+      const controller=trip.controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),25000);
+      msg.textContent="ИИ выбирает места для прогулки…";
+      try{
+        const recommendations=await rankCitySights(c[0],theme,sights||[],controller.signal);
+        if(!active())return;
+        for(const {p,why} of recommendations)p.aiWhy=why;
+        target.innerHTML=recommendations.length?
+          '<strong>Выбор ИИ</strong>'+recommendations.map(({p,why})=>`<p><b>${esc(p.name)}</b> · ${sightLink(p)}<br>${esc(why)}</p>`).join(""):
+          "<p>Мало данных Wikipedia. Используем местный подбор.</p>";
+      }catch(error){
+        if(!active())return;
+        target.textContent=(error.message==="limit"?"Лимит запросов.":"ИИ сейчас недоступен.")+" Используем локальный подбор.";
+      }finally{clearTimeout(timeout)}
     }
     const picks=discover?(sights||[]).filter(p=>!saved.some(q=>distKm(p.lat,p.lng,q.lat,q.lng)<.055)):[];
     all=saved.concat(picks);

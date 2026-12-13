@@ -38,3 +38,8 @@
 .walk-choose input{width:17px;height:17px;vertical-align:middle;accent-color:#71dfc7}
 .walk [data-sights][aria-pressed=true]{color:#71dfc7;border-color:#427f7e}
 .walk a:not(.btn){color:#90cfff;font-size:12px}
+.walk-ai{margin:12px 0;padding:14px;border:1px solid #40736f;border-radius:16px;background:#1a3043}
+.walk-ai button{background:#71dfc7;color:#102537}
+.walk-ai [data-ai-result]:not(:empty){margin-top:12px;font-size:14px;color:#92e7d4}
+.walk-ai p:last-child{margin-bottom:0}
+.walk .walk-reason{color:#92e7d4}
