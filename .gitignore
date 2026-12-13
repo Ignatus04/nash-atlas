@@ -15,3 +15,5 @@
 # private: our own saved places live in the account, not in the public repository
 site/data/lists.json
 __pycache__/
+site/data/countries-detail.json
+scripts/geodata-tools/node_modules/

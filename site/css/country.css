@@ -1,0 +1,13 @@
+/* Fine atlas engraving sits on the existing panel fill, without image downloads. */
+#pbody:has(.card-art){background-image:var(--card-art);background-position:center top;background-size:var(--card-art-size,360px 600px);background-repeat:repeat-y}
+#pbody:not(:has(.card-art)){background-image:none}
+.card-art{position:relative;isolation:isolate;padding:12px 0 16px;min-height:80px}
+.card-art h1{line-height:1.3}.card-art .grow{position:relative}
+.seg [data-layer]{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+[data-layer-icon]{display:inline-flex;flex:none;opacity:.85}
+.tip .tip-title{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.tip .tip-title b{margin:0}.tip .tip-title .fimg{width:26px;height:26px;margin:0;box-shadow:0 0 0 1px #ffffff18;flex:none}
+.filter-symbol{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:8px;background:color-mix(in srgb,var(--filter-c) 12%,transparent);color:var(--filter-c)}
+.fchip{padding:5px 10px 5px 6px;gap:7px;min-height:37px;border-radius:12px}
+.fchip[aria-pressed="true"] .filter-symbol{color:inherit;background:#ffffff20}
+.fchip .n{margin-left:1px;font-variant-numeric:tabular-nums}
