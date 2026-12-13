@@ -60,7 +60,7 @@ async function walkingTrip(trip,cache,fit){
   try{
     let result=cache.get(key);
     if(!result){
-      result={line:[],distance:0,duration:0};
+      result={line:[],distance:0,duration:0,legs:[]};
       for(let i=0;i<pairs.length-1;i+=19){
         const part=pairs.slice(i,i+20);
         await new Promise(resolve=>{trip.timer=setTimeout(resolve,Math.max(0,tripNextFetch-Date.now()))});
@@ -81,6 +81,7 @@ async function walkingTrip(trip,cache,fit){
         }finally{clearTimeout(timeout)}
         if(!active())return;
         result.line=result.line.concat(route.geometry.coordinates);
+        if(trip.onWalk)result.legs.push(...route.legs);
         result.distance+=route.distance;
         result.duration+=route.duration;
       }
@@ -88,6 +89,7 @@ async function walkingTrip(trip,cache,fit){
       cache.set(key,result);
     }
     if(!active())return;
+    if(trip.onWalk&&!trip.onWalk(result))return;
     trip.line=result.line;
     const min=Math.max(1,Math.round(result.duration/60));
     const time=min<60?min+" мин":Math.floor(min/60)+" ч "+min%60+" мин";
