@@ -17,6 +17,7 @@ function showFilterPill(){let el=$("#fpill");if(!S.filter){el?.remove();return}
   el.innerHTML=`<span>◎ ${esc(S.filter.label)}</span><button aria-label="Сбросить фильтр">×</button>`;el.querySelector("button").onclick=clearFilter;
   el.querySelector("span").onclick=()=>renderFilter()}
 function renderFilter(){
+  mapOnly(false);
   if(S.sel?.type!=="filter") rememberView(S.sel,{type:"filter"});
   S.sel={type:"filter"};const F=S.filter;if(!F)return;
   const ks=F.ks?[...F.ks].sort((a,b)=>S.cByK.get(a).properties.ru.localeCompare(S.cByK.get(b).properties.ru,"ru")):[];

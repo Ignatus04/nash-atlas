@@ -26,7 +26,31 @@ function goBack(){
   fly(h.t);
 }
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.defaultPrevented)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a?.isContentEditable)return;if(document.getElementById("ppick"))return;if(S.sel&&S.sel.type!=="home")goBack()});
-function select(sel,zoomIt){
+const closeCardButton='<button type="button" class="backbtn card-x" data-close-card aria-label="Закрыть карточку и вернуться к карте" title="Вернуться к карте">×</button>';
+function mapOnly(active){
+  const app=$("#app");
+  if(app.classList.contains("map-only")===active)return;
+  app.classList.toggle("map-only",active);
+  if(MOB())return;
+  // Retain the projection and the geographic point at the viewport centre.
+  zt.interrupt();
+  const oldWidth=W;
+  size();
+  zoom.scaleExtent([kMin(),TILES?60000:900]);
+  const next=d3.zoomIdentity.translate(T.x+(W-oldWidth)/2,T.y).scale(T.k);
+  zt.call(zoom.transform,clampT(next));
+  renderAll();
+}
+function dismissCard(){
+  closeCityTrip();
+  zt.interrupt();
+  select({type:"home"},false,{keepView:true});
+  if(MOB())setSheet("peek");
+  else mapOnly(true);
+  $(MOB()?"#sumCard":"#showCountries").focus({preventScroll:true});
+}
+function select(sel,zoomIt,{keepView=false}={}){
+  if(sel.type!=="home"||zoomIt)mapOnly(false);
   const request=++selectionRequest;
   const cityK=sel.type==="country"?sel.k:sel.type==="city"?sel.key?.split("|")[0]:sel.type==="region"?(sel.k||admById(sel.id)?.properties.k):sel.type==="place"?S.places.get(sel.id)?.k:null;
   if(window.ATLAS_VER&&cityK&&!S.allCitiesReady&&!cityCountriesReady.has(cityK)){
@@ -42,16 +66,16 @@ function select(sel,zoomIt){
     if(zoomIt) zoomToArea(sel.id);
     renderArea(sel.id); paint(); scheduleOverlay(); updateFocus(); $("#panel").scrollTop=0; return;
   }
-  if(sel.type==="home"){S.area="world";fly(d3.zoomIdentity)}
+  if(sel.type==="home"){S.area="world";if(!keepView)fly(d3.zoomIdentity)}
   if(sel.type==="country"){
     const f=S.cByK.get(sel.k); if(!f) return; if(zoomIt) zoomToFeature(f,0.8,TILES?8000:40);
-    ensureAdm().then(()=>{showAdmin(sel.k);markAdm()});
+    ensureAdm().then(()=>{if(request!==selectionRequest)return;showAdmin(sel.k);markAdm()});
     renderCountry(sel.k);
   } else if(sel.type==="region"){
     const f=admById(sel.id); if(!f) return; S.sel.k=f.properties.k; showAdmin(f.properties.k); markAdm();
     if(zoomIt) zoomToFeature(f,0.75,250); renderRegion(f);
   } else if(sel.type==="city"){
-    const c=cityByKey(sel.key); if(!c) return; S.sel.k=c[4]; ensureAdm().then(()=>{showAdmin(c[4]);markAdm()});
+    const c=cityByKey(sel.key); if(!c) return; S.sel.k=c[4]; ensureAdm().then(()=>{if(request!==selectionRequest)return;showAdmin(c[4]);markAdm()});
     if(zoomIt){const ck=cityKey(c);const ms=[...S.places.values()].filter(p=>placeCity(p)===ck);
       if(TILES&&ms.length>=2){const xs=ms.map(p=>proj([p.lng,p.lat]));const x0=d3.min(xs,q=>q[0]),x1=d3.max(xs,q=>q[0]),y0=d3.min(xs,q=>q[1]),y1=d3.max(xs,q=>q[1]);const [vt,vb]=viewArea(),vh=vb-vt;let k=Math.min(16000,0.75/Math.max((x1-x0)/W,(y1-y0)/vh,1e-6));fly(d3.zoomIdentity.translate(W/2,vt+vh/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2))}
       else zoomToPoint(c[2],c[3],TILES?(c[6]>2e6?600:1200):(c[6]>2e6?90:160));}
@@ -76,9 +100,12 @@ function zoomToArea(id){
 function crumbs(parts){
   const prev=S.hist[S.hist.length-1];
   const lbl=prev&&prev.sel.type!=="home"?backLabel(prev.sel):"";
-  return `<div class="backrow"><button class="backbtn" data-back title="Назад (Esc)"><span aria-hidden="true">←</span> ${lbl?esc("Назад: "+lbl):"Ко всем странам"}</button></div><nav class="crumbs">${parts.map((p,i)=>p.go?`<button data-go='${esc(JSON.stringify(p.go))}'>${esc(p.t)}</button>`:`<span>${esc(p.t)}</span>`).join("<span>›</span>")}</nav>`}
+  return `<div class="backrow"><button class="backbtn" data-back title="Назад (Esc)"><span aria-hidden="true">←</span> ${lbl?esc("Назад: "+lbl):"Ко всем странам"}</button>${closeCardButton}</div><nav class="crumbs">${parts.map((p,i)=>p.go?`<button data-go='${esc(JSON.stringify(p.go))}'>${esc(p.t)}</button>`:`<span>${esc(p.t)}</span>`).join("<span>›</span>")}</nav>`}
 function backLabel(s){try{if(s.type==="country")return S.cByK.get(s.k)?.properties.ru||"";if(s.type==="place")return S.places.get(s.id)?.name||"место";if(s.type==="city")return cityByKey(s.key)?.[0]||"город";if(s.type==="list")return "список «"+s.name+"»";if(s.type==="region")return admById(s.id)?.properties.ru||"регион";if(s.type==="filter")return "поиск"}catch(e){}return ""}
-function bindCrumbs(){document.querySelectorAll("[data-back]").forEach(b=>b.onclick=goBack);document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>select(JSON.parse(b.dataset.go),true))}
+function bindCrumbs(){
+  const closeButton=$("#pbody [data-close-card]");
+  if(closeButton){mapOnly(false);closeButton.onclick=dismissCard}
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=goBack);document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>select(JSON.parse(b.dataset.go),true))}
 
 function entryBlock(k){
   const es=S.pass.map(p=>[p,entry(p,k)]);

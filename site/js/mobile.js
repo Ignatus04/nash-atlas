@@ -76,6 +76,7 @@ function openTab(t){
   closeSearch();
   if(t==="add"){openAdd();return}
   if(t==="map"){if(MOB()){if(sheet.state==="peek")select({type:"home"},true);else setSheet("peek")}return}
+  mapOnly(false);
   const again=S.tab===t&&(!MOB()||sheet.state!=="peek");
   if(t==="countries"){if(again&&S.sel.type!=="home")select({type:"home"},true);else{S.tab="countries";showSel()}}
   else if(t==="places"){S.tab="places";renderPlacesTab()}
@@ -89,6 +90,10 @@ function bindShell(){
   document.querySelectorAll("[data-ic]").forEach(e=>e.innerHTML=ic(e.dataset.ic,e.classList.contains("tb-plus")?24:22));
   $("#srchBtn").innerHTML=ic("search",20); $("#shareBtn").innerHTML=ic("share",19); $("#shareTop").innerHTML=ic("share",19); $("#importBtn").innerHTML=ic("import",19);
   document.querySelectorAll("#tabbar [data-tab]").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+  $("#showCountries").onclick=()=>{
+    mapOnly(false);
+    $("#pbody").querySelector("button,input")?.focus({preventScroll:true});
+  };
   $("#placesBtn").onclick=()=>openTab("places");
   $("#srchBtn").onclick=()=>{$(".topbar").classList.add("searching");topH();setTimeout(()=>$("#q").focus(),30)};
   $("#srchX").onclick=closeSearch;
@@ -114,7 +119,7 @@ function bindShell(){
   p.addEventListener("touchend",end);p.addEventListener("touchcancel",end);
   // a tap on the handle opens a peeking sheet, or tucks it away; a mouse can drag it too
   $("#grab").addEventListener("click",()=>setSheet(sheet.state==="peek"?"half":"peek"));
-  addEventListener("resize",()=>{topH();setSheet(sheet.state)});
+  addEventListener("resize",()=>{if(MOB())mapOnly(false);topH();setSheet(sheet.state)});
   // the floating card: tap or pull it up to open the sheet
   const sc=$("#sumCard");
   sc.addEventListener("click",openSheetFromCard);

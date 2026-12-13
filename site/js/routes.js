@@ -120,7 +120,7 @@ function openCityTrip(c,places){
     const start=Math.floor(day*list.length/days);
     const stops=list.slice(start,Math.floor((day+1)*list.length/days));
     body.innerHTML=`<section class="trip">
-      <button class="btn small" data-do="back">← К городу</button>
+      <div class="backrow"><button class="btn small" data-do="back">← К городу</button>${closeCardButton}</div>
       <h2>${esc(c[0])} · Маршрут</h2>
       <div class="trip-summary" role="status">${tripWalker} Строим пеший маршрут…</div>
       <div class="trip-links"><label>Дней <select class="btn small" id="tripDays">${Array.from({length:Math.min(14,Math.floor(list.length/2))},(_,i)=>`<option ${i+1===days?"selected":""}>${i+1}</option>`).join("")}</select></label>
@@ -135,6 +135,7 @@ function openCityTrip(c,places){
       <button class="btn small" data-do="reset">Вернуть исходный маршрут</button>
       </section>`;
     cityTrip={city:c,observer,key:cityKey(c),panel:body.querySelector(".trip"),stops};
+    cityTrip.panel.querySelector("[data-close-card]").onclick=dismissCard;
     cityTrip.panel.onclick=e=>{
       const b=e.target.closest("[data-do]");
       if(!b)return;

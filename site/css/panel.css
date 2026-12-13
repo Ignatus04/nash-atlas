@@ -1,7 +1,15 @@
 /* panel */
 aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;position:relative}
 .p-inner{--px:22px;padding:20px var(--px) 40px;display:flex;flex-direction:column;gap:18px}
-.backrow{margin:-4px 0 8px}
+.backrow{margin:-4px 0 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.backrow .card-x{flex:0 0 44px;height:44px;padding:0;justify-content:center;border-radius:50%;font:400 26px/1 var(--body)}
+#showCountries{display:none}
+@media(min-width:861px){
+  #app.map-only{grid-template-columns:1fr}
+  .map-only #panel{display:none}
+  .map-only #showCountries{display:flex;align-items:center;gap:6px;position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:10;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:14px 0 0 14px;padding:0 14px;height:46px;font:700 14px var(--body);cursor:pointer}
+  #showCountries span{color:#e9c46a;font-size:24px}
+}
 .backbtn{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 12px 7px 10px;color:inherit;font:700 13px var(--body);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .backbtn span{font-size:16px;line-height:1;color:#e9c46a}
 .backbtn:hover,.backbtn:focus-visible{border-color:#e9c46a;outline:none}
