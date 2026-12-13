@@ -44,7 +44,7 @@ Deno.serve(async req=>{
     const items:{id:number,why:string}[]=[];
     for(const entry of parsed.items||[]){
       const id=entry?.id,why=entry?.why;
-      if(Number.isInteger(id)&&id>=0&&id<data.names.length&&typeof why==="string"&&why.trim()&&why.length<=200&&!/[<>]|https?:/i.test(why)&&!items.some(x=>x.id===id))
+      if(Number.isInteger(id)&&id>=0&&id<data.names.length&&typeof why==="string"&&why.trim()&&why.length<=200&&!/[<>]|https?:|выступлени|панорам|смотров|готическ|барокко|ренессанс|классицизм|романск|века|столетия|\d{3,}/i.test(why)&&!items.some(x=>x.id===id))
         items.push({id,why:why.trim()});
       if(items.length===4)break;
     }
