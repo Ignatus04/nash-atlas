@@ -64,8 +64,10 @@ function renderComparison(){
     ${pair(k=>statusLabel(ST[codeFor(k)]))}
     <h3>Безопасность</h3>${pair(k=>statusLabel(SAFE[safeOf(k)?.l]))}</section>
     <section class="cmpBlock cmpWeather"><h3>Когда лучше ехать</h3>${cmpClimateBlock()}</section>
+    <section class="cmpBlock" id="cmpFx"></section>
     ${cmpPriceBlock()}
-    <section class="cmpBlock"><h3>Столица · валюта</h3>${pair(k=>esc([capitalRu(k),S.meta[k]?.cur?.join(", ")].filter(Boolean).join(" · ")||"Нет данных"))}</section>`;
+    <section class="cmpBlock"><h3>Столица</h3>${pair(k=>esc(capitalRu(k)||"Нет данных"))}</section>`;
+  compareFx.render();
   if(expanded&&facts.querySelector(".cmpYear"))facts.querySelector(".cmpYear").open=true;
   facts.querySelectorAll("select[data-climate]").forEach(select=>select.onchange=()=>{
     cmpCity.set(select.dataset.climate,+select.value);
@@ -145,6 +147,7 @@ function openComparison(k){
   dialog.scrollTop=0;
   loadCmpClimate();
   sync();
+  compareFx.load();
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest?.("[data-compare]");

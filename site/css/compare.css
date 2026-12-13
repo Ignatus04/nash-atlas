@@ -60,3 +60,11 @@
 .map-pin-logo,.ap-item .map-pin-logo,.btn .map-pin-logo{width:20px;height:24px;flex:none;stroke:none;vertical-align:middle}
 #yiTitle .map-pin-logo{margin-right:8px}
 [data-google-import],[data-yandex-import],.trip-links a.btn{display:inline-flex;align-items:center;gap:7px}
+#cmpFx select,#cmpFx input{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:14px;color:#f2f6ff;background:#102136;border:1px solid #405776;padding:9px 7px;border-radius:9px;margin-top:6px;min-height:40px;text-overflow:ellipsis}
+#cmpFx input[aria-invalid=true]{border-color:#ff946a}
+#cmpFx .cmpPair{align-items:stretch}
+.fxQuote{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;background:#65d5ae16;border-radius:12px;padding:12px;color:#adecd9;font-size:13px}
+.fxQuote+.fxQuote{background:#66aeff16;color:#b1d8ff}
+.fxQuote strong{color:#fff;font-size:clamp(16px,4vw,21px);line-height:1.2;font-variant-numeric:tabular-nums}
+.fxQuote small{font-size:12px;color:#c3d2e7}
+@media(max-width:520px){.fxQuote{padding:9px}#cmpFx select,#cmpFx input{font-size:13px}}
