@@ -4,7 +4,7 @@ const importantFeed=(()=>{
   const sources={gdacs:"GDACS",usgs:"Геологическая служба США"};
   const topics={STRIKE:"Удары или обстрелы",ATTACK:"Вооружённое нападение",EVAC:"Обязательная эвакуация",HEALTH:"Опасная инфекция",FLOOD:"Наводнение или оползень",FIRE:"Природный пожар",STORM:"Разрушительный шторм",QUAKE:"Землетрясение"};
   const hour=3600000,recent=72*hour,month=30*24*hour;
-  let monthly=false,allEvents=[],covers;
+  let monthly=false,allEvents=[];
   // Human-reviewed context stays separate from the rolling news window.
   const conflicts={
     UA:["Украина","Война в Украине. Риск ракетных ударов и атак беспилотников.","https://www.unocha.org/ukraine","The Kyiv Independent","https://kyivindependent.com/russian-attacks-kill-11-injure-96-across-ukraine-as-odesa-comes-under-mass-overnight-strike/"],
@@ -23,7 +23,7 @@ const importantFeed=(()=>{
     if(S.meta[origin]?.sub&&S.meta[origin].sub===S.meta[iso]?.sub)return 1;
     return 0;
   }
-  function relevantLinks(x,now,span){
+  function relevantLinks(x,now,span,overview=false){
     const eligible=[];
     for(const l of x.links){
       if(!l||!Object.hasOwn(pressEditions,l.host)||typeof l.url!=="string")continue;
@@ -37,18 +37,20 @@ const importantFeed=(()=>{
       eligible.push({...l,at,rank:geography(x.id,l.host)});
     }
     // A month of results must never turn two weeks-apart reports into a match.
-    eligible.sort((a,b)=>b.at-a.at);
+    eligible.sort((a,b)=>b.at-a.at||Number(articlePhoto(b))-Number(articlePhoto(a)));
     for(const first of eligible){
       const selected=[],seen=new Set();
-      for(const l of eligible){
-        if(l.at>first.at||first.at-l.at>=recent)continue;
+      const windowLinks=eligible.filter(l=>l.at<=first.at&&first.at-l.at<recent);
+      // Prefer the publisher's link over aggregator copies within this time window.
+      windowLinks.sort((a,b)=>b.rank-a.rank||Number(articlePhoto(b))-Number(articlePhoto(a))||b.at-a.at);
+      for(const l of windowLinks){
         const keys=[publishers[l.host]||l.host,l.url];
         if(l.fingerprint)keys.push(l.fingerprint);
         if(keys.some(k=>seen.has(k)))continue;
         keys.forEach(k=>seen.add(k));
         selected.push(l);
       }
-      if(selected.length>=2&&selected.some(l=>l.rank>0))
+      if(overview||(selected.length>=2&&selected.some(l=>l.rank>0)))
         return selected.sort((a,b)=>b.rank-a.rank||b.at-a.at);
     }
     return [];
@@ -62,7 +64,7 @@ const importantFeed=(()=>{
   }
   let rows=[],events=[],focus="",busy=false,started=false,offline=false,last=0;
   const date=t=>new Date(t).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-  function normalize(data,now,history=false){
+  function normalize(data,now,history=false,includePress=false){
     const span=history?month:recent;
     const out=[];
     for(const row of data){
@@ -74,9 +76,11 @@ const importantFeed=(()=>{
           if(!Object.hasOwn(topics,x.kind)||!Array.isArray(x.links))continue;
           let links=relevantLinks(x,now,recent);
           if(!links.length&&history)links=relevantLinks(x,now,month);
+          const mediaOnly=!links.length;
+          if(mediaOnly&&history&&includePress)links=relevantLinks(x,now,month,true);
           if(!links.length)continue;
           const whenLatest=Math.max(...links.map(l=>l.at));
-          out.push({...x,src,when:whenLatest,archive:links.some(l=>now-l.at>=recent),title:topics[x.kind],links,country:true,high:["STRIKE","ATTACK","EVAC"].includes(x.kind),location:S.meta[x.id]?.ru||x.id,key:src+x.id+x.kind});
+          out.push({...x,src,when:whenLatest,mediaOnly,archive:mediaOnly||links.some(l=>now-l.at>=recent),title:topics[x.kind],links,country:true,high:!mediaOnly&&["STRIKE","ATTACK","EVAC"].includes(x.kind),location:S.meta[x.id]?.ru||x.id,key:src+x.id+x.kind});
         }
         continue;
       }
@@ -93,7 +97,7 @@ const importantFeed=(()=>{
       }
     }
     const distinct=[];
-    for(const x of out.sort((a,b)=>a.archive-b.archive||b.high-a.high||b.when-a.when)){
+    for(const x of out.sort((a,b)=>Number(!!a.mediaOnly)-Number(!!b.mediaOnly)||a.archive-b.archive||b.high-a.high||b.when-a.when)){
       if(distinct.some(y=>y.key===x.key||(x.kind==="EQ"&&y.kind==="EQ"&&x.src!==y.src&&Math.abs(x.when-y.when)<hour&&distKm(x.lat,x.lng,y.lat,y.lng)<40)))continue;
       distinct.push(x);
     }
@@ -120,68 +124,67 @@ const importantFeed=(()=>{
     const label=["","СМИ региона","СМИ соседней страны","Местное СМИ"][refs[0].rank];
     return `<li id="important-${x.key}" class="${x.archive?"past":x.high?"severe":""} ${focus===x.key?"focused":""}">
       <span class="ic" aria-hidden="true">${icons[x.kind]||"⚠️"}</span>
-      <div><b>${esc(x.title||names[x.kind])}</b>
-      <small>${x.archive?"За месяц · ":""}<time title="${date(x.when)}" data-stamp="${x.when}">${ago(x.when)}</time>${label?" · "+label:""}</small>
+      <div>${coversFor(refs)}<b>${esc(x.title||names[x.kind])}</b>
+      ${x.mediaOnly?`<small class="press-only">${refs.length===1?"Один источник":"Без местного подтверждения"}</small>`:""}
+      <small>${x.archive&&!x.mediaOnly?"За месяц · ":""}<time title="${date(x.when)}" data-stamp="${x.when}">${ago(x.when)}</time>${label?" · "+label:""}</small>
       <small>${refs.slice(0,3).map(r=>`<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.host)}</a>`).join(" · ")}</small>
       ${x.country?"":`<button class="goto" type="button" data-alert="${x.key}">Показать точку ↗</button>`}</div></li>`;
   }
   const flag=k=>flagImg(k)||esc(S.meta[k]?.flag||"🌐");
-  // Instant illustrated covers stay visible when photos are unavailable.
-  const scenery={
-    water:'<path d="M0 49Q30 19 75 46T149 45T227 43T310 41T400 44V104H0Z"/><path opacity=".6" d="M0 66Q32 37 81 60T160 60T240 56T318 58T400 63V104H0Z"/>',
-    mountain:'<path d="M0 81L58 29L96 61L143 17L217 76L265 49L294 71L350 28L400 75V104H0Z"/><path opacity=".7" d="M0 98L62 73L111 86L160 68L226 88L301 62L400 89V104H0Z"/>',
-    city:'<path d="M0 84V51H22V72H39V44H74V74H96V49H110V26H115V15H117V26H123V49H138V80H159V57H193V75H218V34H254V68H275V55H309V78H332V42H357V68H390V50H400V104H0Z"/>'
+  // Only article-specific publisher metadata. Google News links have no trusted thumbnail.
+  const imageHosts={
+    "bbc.com":["ichef.bbci.co.uk"],"theguardian.com":["i.guim.co.uk"],
+    "france24.com":["s.france24.com"],"irrawaddy.com":["www.irrawaddy.com"],
+    "dawn.com":["i.dawn.com"],"news.sky.com":["news.sky.com","e3.365dm.com"],
+    "abc.net.au":["www.abc.net.au","live-production.wc.abc-cdn.net.au"],
+    "scmp.com":["cdn.i-scmp.com"],"indianexpress.com":["images.indianexpress.com"],
+    "rappler.com":["www.rappler.com"],"nypost.com":["nypost.com"],"aljazeera.com":["www.aljazeera.com"],
+    "kyivindependent.com":["assets.kyivindependent.com"],"radiookapi.net":["photos.radiookapi.net"]
   };
-  function cover(k,kind){
-    const type=/^(FL|FLOOD|TC|STORM|TS)$/.test(kind)?"water":/^(EQ|QUAKE|VO|WF|FIRE)$/.test(kind)?"mountain":"city";
-    const iso=/^[A-Z]{2}$/.test(k)?k:"";
-    return `<span class="news-cover ${type}" data-photo="${iso}" aria-hidden="true"><svg viewBox="0 0 400 104" preserveAspectRatio="xMidYMid slice"><circle cx="265" cy="50" r="31" fill="#ffe2b9"/><g fill="none" stroke="#fff" opacity=".22"><circle cx="265" cy="50" r="47"/><circle cx="265" cy="50" r="65"/></g><g fill="#15223b">${scenery[type]}</g></svg></span>`;
+  function articlePhoto(l){
+    if(!l?.photo||!Object.hasOwn(imageHosts,l.host))return false;
+    try{
+      const u=new URL(l.photo),link=new URL(l.url),h=link.hostname.replace(/^www\./,"");
+      return !u.username&&!u.password&&!u.port&&u.protocol==="https:"&&imageHosts[l.host].includes(u.hostname)
+        &&link.protocol==="https:"&&!link.username&&!link.password&&!link.port
+        &&(h===l.host||(l.host==="bbc.com"&&h==="bbc.co.uk"));
+    }catch{return false}
   }
-  const photos=new Map();
-  async function loadPhoto(el){
-    const k=el.dataset.photo;
-    if(!k||!el.isConnected||typeof cityPhotos!=="function")return;
-    if(!photos.has(k))photos.set(k,cityPhotos(k).catch(()=>({})));
-    const byCity=await photos.get(k);
-    if(!el.isConnected)return;
-    const c=topCities(k).find(c=>byCity[cityKey(c)]&&
-      (k!=="PS"||/Gaza|Rafah|Khan Yun/i.test(c[1]))&&
-      (k!=="CD"||/Goma|Bukavu|Beni|Butembo/i.test(c[1])));
-    if(!c)return;
-    const pic=byCity[cityKey(c)];
-    if(!/^https:\/\/upload\.wikimedia\.org\//.test(pic.u)||!/^https:\/\/(en|ru)\.wikipedia\.org\/wiki\//.test(pic.t))return;
-    const img=new Image();
-    img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";
-    img.onload=()=>{
-      if(!el.isConnected)return;
-      el.append(img);
-      const note=document.createElement("span");
-      note.textContent="Иллюстрация · "+c[0];
-      el.append(note);
-      const credits=el.closest("#important")?.querySelector(".credits");
-      if(credits&&!credits.querySelector('[data-source="'+k+'"]')){
-        const link=document.createElement("a");
-        link.href=pic.t;link.target="_blank";link.rel="noopener noreferrer";link.dataset.source=k;
-        link.textContent=c[0]+" · Википедия";credits.append(link);
-      }
-    };
-    img.src=pic.u;
+  function coversFor(refs){
+    // Each backup has its own matching article link and attribution.
+    return refs.filter(articlePhoto).slice(0,3).map((ref,i)=>cover(ref,i>0)).join("");
+  }
+  function cover(ref,backup=false){
+    if(!articlePhoto(ref))return "";
+    return `<a class="news-cover" ${backup?"hidden":""} href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="Читать статью · ${esc(ref.host)}"><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${backup?"data-img":"src"}="${esc(ref.photo)}"><span>${esc(ref.host)}${Number.isFinite(ref.at)?" · "+date(ref.at):""} ↗</span></a>`;
+  }
+  // og:image values from the editorial references in conflicts, tied to the exact URL.
+  const references=new Map([["https://kyivindependent.com/russian-attacks-kill-11-injure-96-across-ukraine-as-odesa-comes-under-mass-overnight-strike/","https://assets.kyivindependent.com/content/images/2026/09/photo_2026-09-12-11_27_11_20260912-082727.jpeg"],["https://www.radiookapi.net/2026/07/09/actualite/societe/nord-kivu-violents-affrontements-entre-le-m23-et-les-wazalendo-aux","https://photos.radiookapi.net/picture/20250115153939349374_IMG-20250113-WA0057.jpg"]]);
+  function conflictCover(iso){
+    const url=conflicts[iso][4];
+    // A report for a whole country cannot illustrate a specific subregion.
+    const current=allEvents.find(x=>x.id===iso&&["STRIKE","ATTACK"].includes(x.kind)&&!x.mediaOnly);
+    const photos=(current?.links||[]).filter(l=>iso==="PS"?/[-/]gaza[-/]/i.test(l.url):iso!=="CD");
+    return coversFor([...photos,{url,host:new URL(url).hostname.replace(/^www\./,""),photo:references.get(url)}]);
   }
   function loadCovers(box){
-    covers?.disconnect();
-    if(typeof IntersectionObserver!=="function")return;
-    covers=new IntersectionObserver(entries=>{
-      for(const entry of entries)if(entry.isIntersecting){
-        covers.unobserve(entry.target);
-        loadPhoto(entry.target).catch(()=>{});
-      }
-    },{rootMargin:"120px"});
-    box.querySelectorAll(".news-cover[data-photo]").forEach(el=>covers.observe(el));
+    box.querySelectorAll(".news-cover img").forEach(img=>{
+      const hide=()=>{
+        const a=img.closest(".news-cover"),next=a?.nextElementSibling;
+        a?.remove();
+        if(!next?.matches(".news-cover[hidden]"))return;
+        const backup=next.querySelector("img");
+        next.hidden=false;
+        backup.src=backup.dataset.img;
+      };
+      img.addEventListener("error",hide,{once:true});
+      if(img.hasAttribute("src")&&img.complete&&!img.naturalWidth)hide();
+    });
   }
   function card(list,inside){
     const x=list[0],iso=codeOf(x);
     const head=iso&&!inside?`<button type="button" data-country="${iso}">${flag(iso)}<strong>${esc(x.location)}</strong><span aria-hidden="true">›</span></button>`:"";
-    return `<article class="${x.archive?"past":list.some(e=>e.high)?"severe":""} ${list.some(e=>e.key===focus)?"current":""}">${cover(iso,x.kind)}${head}<ul>${list.map(row).join("")}</ul></article>`;
+    return `<article class="${x.archive?"past":list.some(e=>e.high)?"severe":""} ${list.some(e=>e.key===focus)?"current":""}">${head}<ul>${list.map(row).join("")}</ul></article>`;
   }
   function group(list){
     const m=new Map();
@@ -192,7 +195,6 @@ const importantFeed=(()=>{
   function paintItems(){
     events=monthly?allEvents:allEvents.filter(x=>!x.archive);
     const box=$("#important");
-    covers?.disconnect();
     if(!box)return;
     const now=Date.now();
     const media=rows.find(x=>x.source==="media"),coverage=media?.items?.find(x=>x.kind==="COVERAGE");
@@ -209,10 +211,12 @@ const importantFeed=(()=>{
     const war=iso&&conflicts[iso];
     box.hidden=!!iso&&!local.length&&!war;
     if(box.hidden)return;
-    const groups=group(list),open=box.querySelector("details.more")?.open?"open":"";
-    const chips=Object.keys(conflicts).filter(k=>S.cByK.has(k)).map(k=>`<button type="button" data-country="${k}" title="${esc(conflicts[k][1])}">${cover(k,"STRIKE")}<span>${flag(k)}${esc(conflicts[k][0])}</span></button>`).join("");
+    const groups=group(list.filter(x=>!x.mediaOnly));
+    const extra=group(list.filter(x=>x.mediaOnly));
+    const open=box.querySelector("details.more")?.open?"open":"";
+    const chips=Object.keys(conflicts).filter(k=>S.cByK.has(k)).map(k=>`<div class="conflict-link">${conflictCover(k)}<button type="button" data-country="${k}" title="${esc(conflicts[k][1])}">${flag(k)}${esc(conflicts[k][0])}</button></div>`).join("");
     const reviewedDate=fmtDateSafe(reviewed);
-    const context=war?`<div class="war">${cover(iso,"STRIKE")}<strong>Вооружённый конфликт</strong><p>${esc(war[1])}</p>
+    const context=war?`<div class="war">${conflictCover(iso)}<strong>Вооружённый конфликт</strong><p>${esc(war[1])}</p>
       <small>Обзор от ${reviewedDate} · <a href="${war[2]}" target="_blank" rel="noopener noreferrer">ООН</a> · <a href="${war[4]}" target="_blank" rel="noopener noreferrer">${esc(war[3])}</a></small></div>`:"";
     const renderCard=g=>card(g,!!iso);
     const total=Number(coverage?.targets),scanned=Number(coverage?.searched);
@@ -224,17 +228,18 @@ const importantFeed=(()=>{
     box.innerHTML=`<header><i aria-hidden="true"></i>Важное сейчас${Number.isFinite(checked)?`<em title="${date(checked)}">СМИ · <time data-stamp="${checked}">${ago(checked)}</time></em>`:""}</header>
       ${iso?context:`<h3>В фокусе · вооружённые конфликты</h3><div class="wars">${chips}</div>`}
       ${selector}
-      ${monthly?'<p class="history-note">Последняя сводка по каждой теме за 30 дней. Ситуация могла измениться.</p>':""}
+      ${monthly?'<p class="history-note">Сводки за 30 дней и отдельные публикации СМИ. Даты относятся к сообщениям. Ситуация могла измениться.</p>':""}
       ${groups.slice(0,4).map(renderCard).join("")}
       ${groups.length>4?`<details class="more" ${open}><summary>Ещё ${groups.length-4}</summary>${groups.slice(4).map(renderCard).join("")}</details>`:""}
-      ${!groups.length&&(!iso||local.length)?`<p>${busy&&!rows.length?"Проверяем сводку…":offline||!rows.length?"Не удалось получить сводку.":local.length?"За 72 часа новых сообщений нет. Посмотрите сводку за 30 дней.":"По фильтру ничего не найдено. Это не гарантирует безопасность."}</p>`:""}
+      ${extra.length?`<h3>Ещё в СМИ</h3><p class="history-note">Этим сообщениям пока не хватает подтверждения для предупреждения на карте.</p>${extra.map(renderCard).join("")}`:""}
+      ${!list.length&&(!iso||local.length)?`<p>${busy&&!rows.length?"Проверяем сводку…":offline||!rows.length?"Не удалось получить сводку.":local.length?"За 72 часа новых сообщений нет. Посмотрите сводку за 30 дней.":"По фильтру ничего не найдено. Это не гарантирует безопасность."}</p>`:""}
       ${offline?'<small class="pending">Нет связи с лентой.</small>':stale.length&&rows.length?`<small class="pending">Нет свежих данных · ${stale.map(k=>sources[k]||k).join(", ")}</small>`:""}
-      ${!iso&&progress?`<small class="coverage">Поиск по странам и территориям · ${scanned} из ${total}</small>`:""}
+      ${!iso&&progress?`<small class="coverage">Получены ответы на запросы по странам и территориям · ${scanned} из ${total}</small>`:""}
       <details><summary>Откуда это</summary>
       <p>Счётчик показывает, по скольким странам и территориям удалось получить ленты. Поиск ограничен доступными СМИ и заголовками. Отсутствие сообщений не означает, что угроз нет.</p>
-      <p>СМИ обновляются каждые 12 часов. За период до 72 часов о теме должны сообщить два разных издания, включая хотя бы одно из страны события, соседней страны или того же субрегиона. Первыми показаны ближайшие источники. Совпадение темы в заголовках не доказывает, что речь об одном происшествии.</p>
-      <p>Природные угрозы поступают от GDACS и Геологической службы США. Знак «!» показывает точку события, код страны открывает её карточку. Серые метки относятся к обзору за месяц. Обложки с видами городов служат иллюстрациями.</p>
-      <p>Список конфликтов неполный. Его обновляют вручную, дата обзора — ${reviewedDate}. Сводка может запаздывать. Следуйте местным экстренным оповещениям.</p><div class="credits"></div></details>`;
+      <p>СМИ обновляются каждые 12 часов. Для отметки на карте за период до 72 часов о теме должны сообщить два разных издания, включая хотя бы одно из страны события, соседней страны или того же субрегиона. Первыми показаны ближайшие источники. Совпадение темы в заголовках не доказывает, что речь об одном происшествии.</p>
+      <p>Природные угрозы поступают от GDACS и Геологической службы США. Знак «!» показывает точку события, код страны открывает её карточку. Серые метки относятся к обзору за месяц. Обложки предоставлены изданиями. Нажмите на фото, чтобы открыть публикацию.</p>
+      <p>Список конфликтов неполный. Его обновляют вручную, дата обзора — ${reviewedDate}. Сводка может запаздывать. Следуйте местным экстренным оповещениям.</p></details>`;
     loadCovers(box);
     box.querySelectorAll("[data-days]").forEach(b=>b.onclick=()=>{
       if(monthly===(b.dataset.days==="30"))return;
@@ -255,7 +260,7 @@ const importantFeed=(()=>{
       if(!Array.isArray(data)||!data.length)throw Error();
       rows=data;offline=false;
     }catch{offline=true}
-    finally{busy=false;last=Date.now();allEvents=normalize(rows,last,true);paintItems();scheduleOverlay()}
+    finally{busy=false;last=Date.now();allEvents=normalize(rows,last,true,true);paintItems();scheduleOverlay()}
   }
   function bind(){
     if(!document.querySelector(".beta-badge")||!$("#important"))return;
@@ -267,8 +272,8 @@ const importantFeed=(()=>{
         document.querySelectorAll("#important [data-stamp]").forEach(el=>{el.textContent=ago(Number(el.dataset.stamp))});
         if(Math.floor((now-120000)/cycle)>Math.floor((last-120000)/cycle)||(offline&&now-last>hour))read();
         else {
-          const next=normalize(rows,now,true);
-          const signature=a=>a.map(x=>[x.key,x.when,x.archive,x.links?.length].join("/")).join(",");
+          const next=normalize(rows,now,true,true);
+          const signature=a=>a.map(x=>[x.key,x.when,x.archive,x.mediaOnly,x.links?.length].join("/")).join(",");
           if(signature(next)!==signature(allEvents)){allEvents=next;paintItems();scheduleOverlay()}
         }
       };
@@ -283,7 +288,7 @@ const importantFeed=(()=>{
     const represented=new Set(),occupied=[];
     const persistent=Object.entries(conflicts).filter(([id])=>S.cByK.has(id)).map(([id,[location,title]])=>({country:true,id,key:"conflict"+id,location,title,high:true}));
     if(!cityTrip)for(const x of [...persistent,...events]){
-      if(!x.country||represented.has(x.id))continue;
+      if(!x.country||x.mediaOnly||represented.has(x.id))continue;
       const ll=S.meta[x.id]?.ll;
       if(!ll)continue;
       const q=proj([ll[1],ll[0]]),px=sx(q[0]),py=T.applyY(q[1]);
