@@ -29,13 +29,13 @@ function tripOrder(points){
   return ordered;
 }
 
-function tripDirections(points,transit=false){
+function tripDirections(points){
   const links=[];
   for(let i=0;i<points.length-1;i+=4){
     const coords=points.slice(i,i+5).map(p=>p.lat+","+p.lng);
     const via=coords.slice(1,-1);
-    const google="https://www.google.com/maps/dir/?api=1&travelmode="+(transit?"transit":"walking")+"&origin="+coords[0]+"&destination="+coords[coords.length-1]+(via.length?"&waypoints="+encodeURIComponent(via.join("|")):"");
-    const yandex="https://yandex.ru/maps/?rtt="+(transit?"mt":"pd")+"&rtext="+coords.join("~");
+    const google="https://www.google.com/maps/dir/?api=1&travelmode=walking&origin="+coords[0]+"&destination="+coords[coords.length-1]+(via.length?"&waypoints="+encodeURIComponent(via.join("|")):"");
+    const yandex="https://yandex.ru/maps/?rtt=pd&rtext="+coords.join("~");
     links.push(`<div class="trip-links">${points.length>5?`<span>${i+1}–${i+coords.length}</span>`:""}
       <a class="btn small" href="${google}" target="_blank" rel="noopener noreferrer">${mapPinIcon("google")}Google Карты</a>
       <a class="btn small" href="${yandex}" target="_blank" rel="noopener noreferrer">${mapPinIcon("yandex")}Яндекс Карты</a></div>`);
@@ -55,23 +55,14 @@ async function walkingTrip(trip,cache,fit){
   const active=()=>cityTrip===trip&&trip.panel.isConnected;
   const message=trip.panel.querySelector("[role=status]");
   const pairs=trip.stops.map(p=>(+p.lng).toFixed(5)+","+(+p.lat).toFixed(5));
-  const rides=trip.rides||[];
-  const key=pairs.join(";")+"|"+rides.join(",");
+  const key=pairs.join(";");
   const controller=trip.controller=new AbortController();
   try{
     let result=cache.get(key);
     if(!result){
-      result={line:[],distance:0,duration:0,legs:[],segments:[]};
-      for(let i=0;i<pairs.length-1;){
-        if(rides.includes(i)){
-          result.legs.push({transit:true});
-          result.segments.push({transit:true,points:trip.stops.slice(i,i+2).map(p=>[+p.lng,+p.lat])});
-          i++;
-          continue;
-        }
-        const end=Math.min(i+19,rides.find(n=>n>i)??pairs.length-1);
-        const part=pairs.slice(i,end+1);
-        i=end;
+      result={line:[],distance:0,duration:0};
+      for(let i=0;i<pairs.length-1;i+=19){
+        const part=pairs.slice(i,i+20);
         await new Promise(resolve=>{trip.timer=setTimeout(resolve,Math.max(0,tripNextFetch-Date.now()))});
         if(!active()||controller.signal.aborted)return;
         tripNextFetch=Date.now()+1050;
@@ -89,9 +80,7 @@ async function walkingTrip(trip,cache,fit){
              data.waypoints?.some(w=>w.distance>250))throw Error("No walking path");
         }finally{clearTimeout(timeout)}
         if(!active())return;
-        result.segments.push({points:route.geometry.coordinates});
         result.line=result.line.concat(route.geometry.coordinates);
-        if(trip.onWalk)result.legs.push(...route.legs);
         result.distance+=route.distance;
         result.duration+=route.duration;
       }
@@ -99,14 +88,11 @@ async function walkingTrip(trip,cache,fit){
       cache.set(key,result);
     }
     if(!active())return;
-    if(trip.onWalk&&!trip.onWalk(result))return;
     trip.line=result.line;
-    if(rides.length)trip.segments=result.segments;
     const min=Math.max(1,Math.round(result.duration/60));
     const time=min<60?min+" мин":Math.floor(min/60)+" ч "+min%60+" мин";
     const distance=result.distance<1000?Math.round(result.distance)+" м":(result.distance/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+" км";
     message.innerHTML=`${tripWalker}<div><small>Пешком</small><strong>${distance}</strong></div><div><small>Без остановок</small><strong>≈ ${time}</strong></div>`;
-    if(rides.length)message.innerHTML=`<div><small>Пешие участки</small><strong>${result.distance?distance+" · "+time:"Нет"}</strong></div><div><small>Переезды</small><strong>${rides.length}</strong></div>`;
     if(fit)zoomToFeature({type:"MultiPoint",coordinates:trip.line.concat(trip.stops.map(p=>[+p.lng,+p.lat]))},.72,20000);
     scheduleOverlay();
   }catch(error){
@@ -187,19 +173,13 @@ function drawCityTrip(){
     const q=proj([+p.lng,+p.lat]);
     return [sx(q[0]),T.applyY(q[1])];
   });
-  const segments=cityTrip.segments||(cityTrip.line?[{points:cityTrip.line}]:[]);
-  const lines=segments.flatMap(segment=>{
-    const points=segment.points.map(pair=>{
-      const q=proj(pair);
-      return sx(q[0]).toFixed(1)+","+T.applyY(q[1]).toFixed(1);
-    }).join(" ");
-    return [{points,color:"#fff",width:7},{points,color:segment.transit?"#ad490a":"#145ede",width:4}]
-      .map(line=>({...line,dash:segment.transit?"7 10":null}));
-  });
-  layer.selectAll("polyline").data(lines).join(enter=>enter.insert("polyline","g"))
-    .attr("points",d=>d.points).attr("fill","none").attr("stroke",d=>d.color)
-    .attr("stroke-width",d=>d.width).attr("stroke-dasharray",d=>d.dash)
-    .attr("stroke-linejoin","round").attr("stroke-linecap","round");
+  const pathPoints=cityTrip.line?.map(pair=>{
+    const q=proj(pair);
+    return sx(q[0]).toFixed(1)+","+T.applyY(q[1]).toFixed(1);
+  }).join(" ");
+  layer.selectAll("polyline").data(pathPoints?["#fff","#145ede"]:[]).join(enter=>enter.insert("polyline","g"))
+    .attr("points",pathPoints).attr("fill","none").attr("stroke",d=>d)
+    .attr("stroke-width",(_,i)=>i?4:7).attr("stroke-linejoin","round").attr("stroke-linecap","round");
   layer.selectAll("g").data(coords).join(enter=>{
     const g=enter.append("g");
     g.append("circle").attr("r",14).attr("fill","#ff9057").attr("stroke","#101e31").attr("stroke-width",2);

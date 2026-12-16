@@ -132,12 +132,6 @@ CSP=("default-src 'self'; "
   f"connect-src 'self' {SC} https://api.nash-atlas.ru wss://api.nash-atlas.ru https://*.supabase.co wss://*.supabase.co https://*.wikipedia.org https://commons.wikimedia.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://open.er-api.com https://mc.yandex.ru {YA} https://accounts.google.com; "
   f"frame-src {YA} {SC} https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; "
   "object-src 'none'; base-uri 'self'; form-action 'self'")
-# Browser-only, HTTP referrer and API restricted Places UI Kit key.
-places_key=os.environ.get("ATLAS_PLACES_BROWSER_KEY","") if BETA else ""
-if places_key:
-    if not re.fullmatch(r"AIza[0-9A-Za-z_-]{35}",places_key): raise ValueError("Invalid Maps browser key")
-    html=html.replace("</head>",f'<meta name="atlas-places-key" content="{places_key}"></head>')
-    CSP=CSP.replace("script-src 'self'", "script-src 'self' https://maps.googleapis.com https://maps.gstatic.com").replace("connect-src 'self'", "connect-src 'self' https://*.googleapis.com https://maps.gstatic.com").replace("style-src 'self'", "style-src 'self' https://fonts.googleapis.com").replace("font-src 'self'", "font-src 'self' https://fonts.gstatic.com")
 html=html.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="%s">'%CSP,1)
 open(OUT+'index.html','w',encoding='utf-8').write(html)
 
