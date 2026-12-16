@@ -2,6 +2,7 @@
 // Candidate selection is local. Only coordinates go to the walking router.
 const walkThemes={
   all:["Разное",null],
+  cafe:["Кафе",/кафе|кофе|café|cafe|coffee|espresso/i],
   culture:["Культура",/музе|галере|театр|выстав|museum|gallery|kunst|theat|musée/i],
   history:["История",/замок|крепост|дворец|собор|церков|храм|площад|ратуш|башн|истор|castle|church|palace|cathedral|fortress|tower|slott/i],
   nature:["Природа",/парк|сквер|сад|набереж|озер|пляж|лес|смотров|park|garden|beach|viewpoint|lake/i]
@@ -13,16 +14,16 @@ const walkPaces={
 };
 function walkPool(c,all,theme,required=new Set(),bounds={}){
   const pattern=walkThemes[theme][1];
-  const favourites={culture:0,history:0,nature:0};
+  const favourites={culture:0,history:0,nature:0,cafe:0,all:0};
   for(const p of all)if(!p.sight&&p.status==="want"){
-    for(const k of Object.keys(favourites))if(walkThemes[k][1].test([p.name,...(p.tags||[])].join(" ")))favourites[k]++;
+    for(const k of Object.keys(favourites))if(walkThemes[k][1]?.test([p.name,...(p.tags||[])].join(" ")))favourites[k]++;
   }
   const ranked=all.map(p=>{
     const title=[p.name,...(p.tags||[])].join(" ");
     const radius=distKm(c[2],c[3],+p.lat,+p.lng);
-    const match=!!pattern?.test(title);
+    const match=!!pattern?.test(title)||(theme!=="all"&&p.kind===theme);
     const affinity=p.sight&&theme==="all"?Math.min(1,favourites[p.kind]*.35):0;
-    const bonus=(bounds.liked?.(p)?3:0)+(p.aiWhy?4:0)+(p.sight?0:2)+affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
+    const bonus=((p.quality||4.5)-4.5)*4+(bounds.liked?.(p)?3:0)+(p.aiWhy?4:0)+(p.sight?0:2)+affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
     const visit=p===bounds.from||p===bounds.to?0:walkThemes.culture[1].test(title)?75:walkThemes.nature[1].test(title)?40:30;
     const topic=p.sight&&theme==="all"?(/церков|собор|храм|church|cathedral/i.test(title)?"church":/театр|theat/i.test(title)?"theatre":/музе|museum/i.test(title)?"museum":p.kind):null;
     return {p,radius,match,bonus,visit,topic,required:required.has(p)};
@@ -113,7 +114,7 @@ function walkSchedule(plan,legs,pace,start,minutes){
       html+='<p class="walk-break">Общественный транспорт · '+i+' → '+(i+1)+'</p>'+tripDirections([plan[i-1].p,p],true);
     }else if(leg)html+='<small>↓ '+Math.round(leg.distance)+' м · '+walking+' мин пешком</small>';
     now+=walking;
-    html+='<div class="trip-stop"><b>'+(i+1)+'</b><span>'+esc(p.name)+'<small>'+(visit?(afterRide?'':walkClock(now)+' – '+walkClock(now+visit)+' · ')+visit+' мин':(i?'Финиш':'Старт')+' · '+(afterRide?'ориентир ':'')+walkClock(now))+(match?' · по интересам':'')+(p.sight?' · '+walkThemes[p.kind][0]+' · '+sightLink(p):'')+'</small>'+(p.hours?'<small>OSM · '+esc(p.hours)+'</small>':'')+(p.aiWhy?'<small class="walk-reason">✦ '+esc(p.aiWhy)+'</small>':'')+'</span></div>';
+    html+='<div class="trip-stop"><b>'+(i+1)+'</b><span>'+esc(p.name)+'<small>'+(visit?(afterRide?'':walkClock(now)+' – '+walkClock(now+visit)+' · ')+visit+' мин':(i?'Финиш':'Старт')+' · '+(afterRide?'ориентир ':'')+walkClock(now))+(match?' · по интересам':'')+(p.sight?' · Google Maps ★ '+p.rating+' ('+p.votes+') · '+sightLink(p):'')+'</small>'+(p.aiWhy?'<small class="walk-reason">✦ '+esc(p.aiWhy)+'</small>':'')+'</span></div>';
     now+=visit;
     return html;
   });
@@ -123,9 +124,11 @@ function openSmartWalk(c,places){
   const saved=places.filter(p=>p.lat!=null&&p.lng!=null&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180);
   const body=$("#pbody"),cache=new Map();
   const required=new Set();
-  let ai=false,draft="";
-  const beta=!!document.querySelector(".beta-badge")&&typeof CFG!=="undefined"&&!!CFG?.supabaseUrl;
-  let all=saved,discover=saved.length<2,sights=null,searchFailed=false;
+  const keyGoogle=document.querySelector("meta[name=atlas-places-key]")?.content;
+  const topics={all:"Достопримечательности",culture:"Музеи и галереи",nature:"Парки и смотровые",history:"Исторические места",cafe:"Кофейни"};
+  const batches=walkBatches(saved);
+  const searches=new Map();
+  let all=saved,discover=!!keyGoogle;
   let anchor=null,mixed=true,theme="all",pace="normal",start=600,lastPool,lastMatrix;
   if(TILES&&(basemap==="none"||!tilesOk))setBasemap("otm");
   if(MOB())setSheet("half");
@@ -148,12 +151,15 @@ function openSmartWalk(c,places){
       ${settings.render()}
       ${anchor?`<p>Отдельная прогулка в районе «${esc(anchor.name)}»</p><button class="btn small" data-centre>Вернуться в центр</button>`:""}
       <div class="trip-links"><button class="btn small" data-mode="mixed" aria-pressed="${mixed}">Пешком + транспорт</button><button class="btn small" data-mode="foot" aria-pressed="${!mixed}">Только пешком</button></div>
-      <button class="btn small" data-sights aria-pressed="${discover}">${discover?"✓ Достопримечательности OpenStreetMap":"✦ Что посмотреть в городе?"}</button>
-      ${beta?`<div class="walk-ai"><label>Пожелания для ИИ<textarea data-wish maxlength="350" rows="3" placeholder="Хочу парки и смотровые, без музеев">${esc(draft)}</textarea></label><button class="btn small" data-ai aria-pressed="${ai}">${ai?"✦ Обновить подбор":"✦ Подобрать с ИИ"}</button>${ai?'<button class="btn small" data-disable-ai>Отключить</button>':""}<small>При подборе Cloudflare · GPT-OSS-20B получит город, интерес, пожелания и публичные места OSM. Не указывайте личные данные.</small><div data-ai-result aria-live="polite"></div></div>`:""}
-      <div data-sights-list></div>
-      <details class="walk-choose"><summary>Выбрать обязательные места · ${required.size}</summary><div data-choice></div></details>
+      <div class="walk-picks"><strong>Что интересно?</strong>
+        <div class="walk-tags">${Object.entries(walkThemes).map(([id,[label]])=>`<button class="btn small" data-theme="${id}" aria-pressed="${theme===id}">${label}</button>`).join("")}</div>
+        ${saved.length?`<strong>Собрать из сохранённых</strong><div class="walk-tags">${batches.map(([label,list],i)=>`<button class="btn small" data-batch="${i}">${esc(label)} · ${list.length}</button>`).join("")}</div><small>За один день поместится до ${walkPaces[pace][1]} остановок. Остальные покажем отдельно.</small>`:""}
+        ${keyGoogle?'<button class="btn small" data-sights aria-pressed="'+discover+'">Подбор Google Maps · 4,5★ и 100+ оценок</button>':""}
+        <details><summary>Найти на картах · ${topics[theme]}</summary>${mapSearchLinks(c,topics[theme])}<small>Добавить свой список</small><div class="walk-tags">${mapListButtons()}</div></details>
+        <div data-sights-list></div>
+      </div>
+      <details class="walk-choose"><summary>Выбрать места · ${required.size}</summary><div data-choice></div></details>
       <div class="walk-settings">
-        <label>Интересы<select class="btn small" id="walkTheme">${options(walkThemes,theme)}</select></label>
         <label>Темп<select class="btn small" id="walkPace">${options(walkPaces,pace)}</select></label>
       </div>
       <p>Пешком · до ${walkPaces[pace][2]/1000} км за день · до ${walkPaces[pace][3]/1000} км между точками</p>
@@ -169,32 +175,45 @@ function openSmartWalk(c,places){
     const manual=panel.querySelector("[data-manual]");
     if(manual)manual.onclick=()=>{closeCityTrip();openCityTrip(c,places)};
     settings.bind(panel,active);
-    if(beta)panel.querySelector("[data-wish]").oninput=e=>{draft=e.target.value};
     panel.onchange=e=>{
       if(e.target.hasAttribute("data-pin")){
         const p=all[Number(e.target.dataset.pin)];
         if(e.target.checked)required.add(p);else required.delete(p);
+        panel.querySelector(".walk-choose summary").textContent="Выбрано мест · "+required.size;
         return;
       }
-      if(!["walkTheme","walkPace"].includes(e.target.id))return;theme=$("#walkTheme").value;pace=$("#walkPace").value;build()};
+      if(e.target.id==="walkPace"){pace=e.target.value;build()}
+    };
     panel.onclick=e=>{
       const near=e.target.closest("[data-near]");
       const mode=e.target.closest("[data-mode]"),add=e.target.closest("[data-add-stop]");
-      if(e.target.closest("[data-ai]")){
-        prefs.wish=panel.querySelector("[data-wish]").value.trim();
-        ai=true;discover=true;
+      const tag=e.target.closest("[data-theme]"),batch=e.target.closest("[data-batch]"),group=e.target.closest("[data-group]");
+      if(tag){
+        theme=tag.dataset.theme;
+        for(const p of required)if(p.sight)required.delete(p);
+        if(anchor?.sight)anchor=null;
         build();
       }
-      else if(e.target.closest("[data-disable-ai]")){ai=false;build()}
+      else if(batch){
+        discover=false;anchor=null;required.clear();
+        for(const p of batches[+batch.dataset.batch][1])required.add(p);
+        build();
+      }
+      else if(group){
+        const boxes=group.closest("details").querySelectorAll("[data-pin]");
+        const value=Array.from(boxes).some(b=>!b.checked);
+        for(const box of boxes){box.checked=value;box.dispatchEvent(new Event("change",{bubbles:true}))}
+      }
+      else if(e.target.closest("[data-clear]")){required.clear();anchor=null;build()}
       else if(e.target.closest("[data-sights]")){
-        discover=!discover;if(!discover)ai=false;
+        discover=!discover;
         if(!discover){for(const p of required)if(p.sight)required.delete(p);if(anchor?.sight)anchor=null}
         build();
       }
       else if(e.target.closest("[data-apply]")){
         required.clear();
         for(const box of panel.querySelectorAll("[data-pin]:checked"))required.add(all[Number(box.dataset.pin)]);
-        mixed=true;anchor=null;build();
+        anchor=null;build();
       }
       else if(mode){mixed=mode.dataset.mode==="mixed";build()}
       else if(add){required.add(all[Number(add.dataset.addStop)]);anchor=null;mixed=true;build()}
@@ -203,50 +222,51 @@ function openSmartWalk(c,places){
       else if(e.target.closest('[data-do="retry"]'))build();
     };
     scheduleOverlay();
-    if(discover&&!sights){
+    const host=panel.querySelector("[data-sights-list]");
+    let sights=[],searchFailed=false;
+    if(discover){
+      const current=theme;
       const controller=trip.controller=new AbortController();
-      msg.textContent="Ищем достопримечательности…";
+      msg.textContent="Проверяем оценки Google Карт…";
+      const timeout=setTimeout(()=>controller.abort(),12000);
       try{
-        const found=await citySights(c,controller.signal);
-        if(!active())return;
-        sights=found;searchFailed=false;
+        if(!searches.has(current)){
+          const list=await citySights(c,current,topics[current],host,keyGoogle,controller.signal);
+          if(!active())return;
+          if(controller.signal.aborted)throw Error("timeout");
+          searches.set(current,{list,widget:host.firstChild});
+        }
+        const entry=searches.get(current);
+        sights=entry.list;
+        if(!host.firstChild&&entry.widget)host.append(entry.widget);
       }catch{if(!active())return;searchFailed=true}
+      finally{clearTimeout(timeout)}
     }
-    const intent=walkPreferences(ai?prefs.wish:"");
-    const eligible=(sights||[]).filter(intent.allowed).sort((a,b)=>Number(intent.liked(b))-Number(intent.liked(a)));
-    for(const p of sights||[])delete p.aiWhy;
-    if(ai){
-      const target=panel.querySelector("[data-ai-result]");
-      const controller=trip.controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),25000);
-      msg.textContent="ИИ выбирает места для прогулки…";
-      try{
-        const recommendations=await rankCitySights(c[0],theme,eligible,controller.signal,prefs.wish);
-        if(!active())return;
-        for(const {p,why} of recommendations)p.aiWhy=why;
-        target.innerHTML=recommendations.length?
-          '<strong>Выбор ИИ</strong>'+recommendations.map(({p,why})=>`<p><b>${esc(p.name)}</b> · ${sightLink(p)}<br>${esc(why)}</p>`).join(""):
-          "<p>Мало данных OpenStreetMap. Используем местный подбор.</p>";
-      }catch(error){
-        if(!active())return;
-        target.textContent=(error.message==="limit"?"Лимит запросов.":"ИИ сейчас недоступен.")+" Используем локальный подбор.";
-      }finally{clearTimeout(timeout)}
+    let picks=discover?(sights||[]).filter(p=>!saved.some(q=>distKm(p.lat,p.lng,q.lat,q.lng)<.055)):[];
+    if(theme==="cafe"&&picks.length){
+      const best=picks[0];
+      host.insertAdjacentHTML("beforeend",`<details><summary>Отзывы Google · ${esc(best.name)}</summary></details>`);
+      const reviews=host.lastElementChild;
+      reviews.ontoggle=()=>{
+        if(!reviews.open||reviews.childElementCount>1)return;
+        reviews.insertAdjacentHTML("beforeend",`<gmp-place-details><gmp-place-details-place-request place="${esc(best.googleId)}"></gmp-place-details-place-request><gmp-place-name></gmp-place-name><gmp-place-rating></gmp-place-rating><gmp-place-reviews></gmp-place-reviews></gmp-place-details>`);
+      };
+      if(saved.length>=2)picks=picks.slice(0,1);
     }
-    const picks=discover?(sights||[]).filter(p=>!saved.some(q=>distKm(p.lat,p.lng,q.lat,q.lng)<.055)):[];
     all=saved.concat(picks);
-    const bounds={...prefs,groups:[],liked:intent.liked};
+    const bounds={...prefs,groups:[],liked:p=>theme!=="all"&&walkThemes[theme][1].test(p.name)};
     const candidates=[...new Set([...all,...[prefs.from,prefs.to].filter(Boolean)])];
     const pinned=p=>p===prefs.from||p===prefs.to||required.has(p);
-    const pool=walkPool(origin,candidates,theme,required,{...bounds,allow:p=>pinned(p)||(intent.allowed(p)&&(!anchor||distKm(origin[2],origin[3],p.lat,p.lng)<=1.5))});
+    const pool=walkPool(origin,candidates,theme,required,{...bounds,allow:p=>pinned(p)||(required.size<2&&(!anchor||distKm(origin[2],origin[3],p.lat,p.lng)<=1.5))});
     const savedSet=new Set(saved);
     const groups=bounds.groups.filter(g=>g.items.some(x=>savedSet.has(x.p)));
     if(saved.length)panel.querySelector("[data-choice]").closest("details").querySelector("summary").textContent="Мои места · "+saved.length+" · групп: "+groups.length+" · выбрано: "+required.size;
     const indexes=new Map(all.map((p,i)=>[p,i]));
     const row=(p,i)=>`<label><input type="checkbox" data-pin="${i}" ${required.has(p)?"checked":""}> ${esc(p.name)} ${sightLink(p)}</label>`;
-    panel.querySelector("[data-choice]").innerHTML=bounds.groups.map((g,i)=>`<details><summary>Группа ${i+1} · ${esc(g.p.name)} · ${g.items.length}</summary>${g.items.filter(x=>indexes.has(x.p)).map(x=>row(x.p,indexes.get(x.p))).join("")}</details>`).join("")+'<button class="btn small" data-apply>Применить выбор</button>';
-    if(discover)panel.querySelector("[data-sights-list]").innerHTML=searchFailed?
-      '<p>OpenStreetMap недоступен. <button class="btn small" data-do="retry">Повторить поиск</button></p>':
-      picks.length?`<p>Новых мест · ${picks.length}. Они участвуют в подборе, но не сохраняются в заметках.</p>`:'<p>Новых достопримечательностей рядом не найдено.</p>';
+    panel.querySelector("[data-choice]").innerHTML=bounds.groups.map((g,i)=>`<details><summary>Группа ${i+1} · ${esc(g.p.name)} · ${g.items.length}</summary><button class="btn small" data-group>Выбрать / снять всю группу</button>${g.items.filter(x=>indexes.has(x.p)).map(x=>row(x.p,indexes.get(x.p))).join("")}</details>`).join("")+'<button class="btn small" data-apply>Применить выбор</button><button class="btn small" data-clear>Сбросить</button>';
+    if(discover)host.insertAdjacentHTML("beforeend",searchFailed?
+      '<p>Поиск Google недоступен. <button class="btn small" data-do="retry">Повторить</button></p>':
+      `<small>Новых мест для маршрута · ${picks.length}. В списке Google выше могут быть и другие места.</small>`);
     const separate=()=>{
       const missed=[...required].filter(p=>!trip.stops.includes(p));
       if(missed.length)out.innerHTML+=`<p class="walk-break">Не вошли в выбранный темп и время · ${missed.map(p=>esc(p.name)).join(", ")}. Попробуйте другой темп или перенесите часть мест на другой день.</p>`;
@@ -264,7 +284,8 @@ function openSmartWalk(c,places){
     };
     const empty=()=>{msg.textContent="Маршрут не помещается в выбранные условия. Увеличьте время или измените точки старта и финиша.";separate()};
     if(pool.length<2){
-      msg.textContent=discover?"Для маршрута нужны два разных места. Добавьте места на карту.":"Выберите «Что посмотреть в городе?» или добавьте два места на карту.";
+      msg.textContent="Для маршрута нужны два разных места. Добавьте список из карт или измените выбор.";
+      panel.querySelector(".walk-picks details").open=true;
       separate();
       return;
     }
@@ -302,7 +323,7 @@ function openSmartWalk(c,places){
           <p>Примерный план с остановками. Проверьте часы работы перед выходом.</p>
           ${theme!=="all"&&!plan.some(x=>x.match)?"<p>Совпадений по интересам рядом нет. Показываем другие места.</p>":""}
           ${trip.rides.length?"<p>Пунктир обозначает переезд условно. Проверьте доступность транспорта и расписание в картах. На каждый переезд заложен ориентировочный запас времени, без проверки расписания.</p>":""}
-          ${schedule.html}${links}`;
+          ${schedule.html}<details><summary>Кафе и отзывы рядом с «${esc(plan[Math.min(2,plan.length-1)].p.name)}»</summary>${mapSearchLinks(c,"Кафе рядом с "+plan[Math.min(2,plan.length-1)].p.name)}</details>${links}`;
         separate();
         return true;
       };

@@ -52,3 +52,9 @@
 .walk-ai [data-disable-ai]{background:transparent;color:#fff;margin-left:6px}
 .walk-choose [data-choice] details{margin:4px 0}
 .walk-choose [data-choice] label{display:block;margin:10px 0}
+.walk-picks{display:grid;gap:10px;margin:14px 0;padding:14px;border-radius:16px;background:#172a40;border:1px solid #30485e;font-size:14px}
+.walk-picks details{margin:2px 0}
+.walk-tags{display:flex;gap:6px;flex-wrap:wrap}
+.walk-tags .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.walk-picks .btn[aria-pressed=true]{background:#68d7bb;color:#0d2434}
+.walk-picks gmp-place-search{display:block;max-height:310px;overflow:auto}
