@@ -114,8 +114,8 @@ const importantFeed=(()=>{
     paintItems();
     zoomToPoint(x.lat,x.lng,14);
     const target=document.getElementById("important-"+x.key);
-    const more=target?.closest("details.more");
-    if(more)more.open=true;
+    const more=target?.closest(".news-fold");
+    if(more)setExpanded(more,true,true);
     target?.scrollIntoView({block:"nearest"});
   }
   const codeOf=x=>x.country?x.id:x.iso;
@@ -133,14 +133,17 @@ const importantFeed=(()=>{
   const flag=k=>flagImg(k)||esc(S.meta[k]?.flag||"🌐");
   // Only article-specific publisher metadata. Google News links have no trusted thumbnail.
   const imageHosts={
-    "bbc.com":["ichef.bbci.co.uk"],"theguardian.com":["i.guim.co.uk"],
-    "france24.com":["s.france24.com"],"irrawaddy.com":["www.irrawaddy.com"],
-    "dawn.com":["i.dawn.com"],"news.sky.com":["news.sky.com","e3.365dm.com"],
-    "abc.net.au":["www.abc.net.au","live-production.wc.abc-cdn.net.au"],
-    "scmp.com":["cdn.i-scmp.com"],"indianexpress.com":["images.indianexpress.com"],
-    "rappler.com":["www.rappler.com"],"nypost.com":["nypost.com"],"aljazeera.com":["www.aljazeera.com"],
-    "kyivindependent.com":["assets.kyivindependent.com"],"radiookapi.net":["photos.radiookapi.net"]
-  };
+ "bbc.com":["ichef.bbci.co.uk"],"theguardian.com":["i.guim.co.uk"],
+ "france24.com":["s.france24.com"],"irrawaddy.com":["www.irrawaddy.com"],
+ "dawn.com":["i.dawn.com"],"news.sky.com":["news.sky.com","e3.365dm.com"],
+ "abc.net.au":["www.abc.net.au","live-production.wc.abc-cdn.net.au","live-production.wcms.abc-cdn.net.au"],
+ "scmp.com":["cdn.i-scmp.com"],"indianexpress.com":["images.indianexpress.com"],
+ "rappler.com":["www.rappler.com"],"nypost.com":["nypost.com"],"aljazeera.com":["www.aljazeera.com"],
+ "kyivindependent.com":["assets.kyivindependent.com"],"radiookapi.net":["photos.radiookapi.net"],
+ "apnews.com":["dims.apnews.com","assets.apnews.com"],"thehindu.com":["th-i.thgim.com"],
+ "ndtv.com":["c.ndtvimg.com","i.ndtvimg.com"],"arabnews.com":["www.arabnews.com"],
+ "independent.co.uk":["static.independent.co.uk"],"straitstimes.com":["cassette.sphdigital.com.sg","static.straitstimes.com.sg"]
+};
   function articlePhoto(l){
     if(!l?.photo||!Object.hasOwn(imageHosts,l.host))return false;
     try{
@@ -192,6 +195,25 @@ const importantFeed=(()=>{
     return [...m.values()];
   }
   const fmtDateSafe=t=>new Date(t+"T12:00:00Z").toLocaleDateString("ru-RU",{timeZone:"UTC"});
+  function setExpanded(fold,expanded,instant=false){
+    const button=fold.querySelector(".news-more"),list=fold.querySelector(".news-overflow");
+    if(instant)fold.classList.add("instant");
+    button.setAttribute("aria-expanded",String(expanded));
+    button.querySelector(".news-more-label").textContent=expanded?"Свернуть":"Показать ещё";
+    list.inert=!expanded;
+    if(instant)requestAnimationFrame(()=>fold.classList.remove("instant"));
+  }
+  function moreCards(groups,renderCard,open){
+    if(groups.length<=4)return "";
+    return `<div class="news-fold">
+      <button type="button" class="news-more" aria-expanded="${open}" aria-controls="news-overflow">
+        <span class="news-more-label">${open?"Свернуть":"Показать ещё"}</span>
+        <span class="news-count">${groups.length-4}</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div id="news-overflow" class="news-overflow" ${open?"":"inert"}><div>${groups.slice(4).map(renderCard).join("")}</div></div>
+    </div>`;
+  }
   function paintItems(){
     events=monthly?allEvents:allEvents.filter(x=>!x.archive);
     const box=$("#important");
@@ -213,7 +235,7 @@ const importantFeed=(()=>{
     if(box.hidden)return;
     const groups=group(list.filter(x=>!x.mediaOnly));
     const extra=group(list.filter(x=>x.mediaOnly));
-    const open=box.querySelector("details.more")?.open?"open":"";
+    const open=box.querySelector(".news-more")?.getAttribute("aria-expanded")==="true";
     const chips=Object.keys(conflicts).filter(k=>S.cByK.has(k)).map(k=>`<div class="conflict-link">${conflictCover(k)}<button type="button" data-country="${k}" title="${esc(conflicts[k][1])}">${flag(k)}${esc(conflicts[k][0])}</button></div>`).join("");
     const reviewedDate=fmtDateSafe(reviewed);
     const context=war?`<div class="war">${conflictCover(iso)}<strong>Вооружённый конфликт</strong><p>${esc(war[1])}</p>
@@ -230,7 +252,7 @@ const importantFeed=(()=>{
       ${selector}
       ${monthly?'<p class="history-note">Сводки за 30 дней и отдельные публикации СМИ. Даты относятся к сообщениям. Ситуация могла измениться.</p>':""}
       ${groups.slice(0,4).map(renderCard).join("")}
-      ${groups.length>4?`<details class="more" ${open}><summary>Ещё ${groups.length-4}</summary>${groups.slice(4).map(renderCard).join("")}</details>`:""}
+      ${moreCards(groups,renderCard,open)}
       ${extra.length?`<h3>Ещё в СМИ</h3><p class="history-note">Этим сообщениям пока не хватает подтверждения для предупреждения на карте.</p>${extra.map(renderCard).join("")}`:""}
       ${!list.length&&(!iso||local.length)?`<p>${busy&&!rows.length?"Проверяем сводку…":offline||!rows.length?"Не удалось получить сводку.":local.length?"За 72 часа новых сообщений нет. Посмотрите сводку за 30 дней.":"По фильтру ничего не найдено. Это не гарантирует безопасность."}</p>`:""}
       ${offline?'<small class="pending">Нет связи с лентой.</small>':stale.length&&rows.length?`<small class="pending">Нет свежих данных · ${stale.map(k=>sources[k]||k).join(", ")}</small>`:""}
@@ -241,6 +263,8 @@ const importantFeed=(()=>{
       <p>Природные угрозы поступают от GDACS и Геологической службы США. Знак «!» показывает точку события, код страны открывает её карточку. Серые метки относятся к обзору за месяц. Обложки предоставлены изданиями. Нажмите на фото, чтобы открыть публикацию.</p>
       <p>Список конфликтов неполный. Его обновляют вручную, дата обзора — ${reviewedDate}. Сводка может запаздывать. Следуйте местным экстренным оповещениям.</p></details>`;
     loadCovers(box);
+    const toggle=box.querySelector(".news-more");
+    if(toggle)toggle.onclick=()=>setExpanded(toggle.closest(".news-fold"),toggle.getAttribute("aria-expanded")!=="true");
     box.querySelectorAll("[data-days]").forEach(b=>b.onclick=()=>{
       if(monthly===(b.dataset.days==="30"))return;
       monthly=!monthly;focus="";

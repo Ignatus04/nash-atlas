@@ -1,3 +1,4 @@
+-- Run covers.sql first to set up the private publisher metadata cache.
 create table if not exists atlas_alerts.press_feeds (id text primary key,url text,domains text[],edition text);
 create table if not exists atlas_alerts.locations (label text primary key,iso text);
 create table if not exists atlas_alerts.press_state(id text primary key, checked timestamptz, success timestamptz, seen text[],items jsonb);
@@ -109,7 +110,12 @@ exception when others then
 end $$;
 create or replace function atlas_alerts.publish_press() returns void language sql security invoker set search_path=pg_catalog,atlas_alerts as $$
  with live as (select s.* from press_state s join press_feeds using(id) where success>now()-interval '16 hours'),
- reports as (select distinct on(a->>'url') a from press_state join press_feeds using(id) cross join lateral jsonb_array_elements(items) a where (a->>'at')::timestamptz between now()-interval '30 days' and now() order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc),
+ raw_reports as (select distinct on(a->>'url') a from press_state join press_feeds using(id) cross join lateral jsonb_array_elements(items) a where (a->>'at')::timestamptz between now()-interval '30 days' and now() order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc),
+ enriched as (
+   select case when c.photo is not null then a||jsonb_build_object('photo',c.photo,'url',c.article) else a end a
+   from raw_reports left join press_covers c on c.url=a->>'url' and not a?'photo'
+ ),
+ reports as (select distinct on(a->>'url') a from enriched order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc),
  merged as (select a->>'id' iso,a->>'kind' topic,max((a->>'at')::timestamptz) dt,jsonb_agg(a order by (a->>'at')::timestamptz desc) links from reports group by 1,2)
  insert into public.beta_alerts(source,checked,refreshed,failed,items)
  select 'media',clock_timestamp(),(select max(success) from live),not exists(select from live),
