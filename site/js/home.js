@@ -37,11 +37,13 @@ function areaHTML(id){
   return `
     ${world?"":crumbs([{t:"Весь мир",go:{type:"home"}},{t:a.name}])}
     <div class="p-head"><div class="grow"><h1>${world?"Куда поедем?":esc(a.name)}</h1>${world?`<button class="pp-change" id="ppChange">${S.pass.map(p=>flagImg(p)).join("")}<span>${S.pass.length>1?"Паспорта":"Паспорт"}: ${esc(S.pass.map(pName).join(", "))} · сменить</span></button>`:""}<p>${world&&safe?"Страны раскрашены по оценке МИДа, который лучше всех знает страну: США — для Америки, Франция — для франкоязычной Африки, Австралия — для Юго-Восточной Азии и Океании, Великобритания — для остальных, для России — официальные режимы в регионах. ":""}${world&&!safe?"Страны раскрашены по правилам въезда. Приблизь карту, чтобы увидеть ваши места, или открой страну из списка. ":""}${st.n} ${ruPlural(st.n,"страна","страны","стран")} и территорий · въезд ${who}</p></div></div>
+    ${world&&document.querySelector(".beta-badge")?'<section id="important" aria-label="Важное сейчас"></section>':""}
     ${compareButton()}
     ${world?finderHTML():lists.length?`<section class="blk"><h2>Наши списки из Google</h2><div class="chips">${lists.map(L=>{const n=placesIn(p=>p.list===L.name).length;return `<button class="chip link" data-list="${esc(L.name)}">${esc(S.meta[L.k]?.flag||"")} ${esc(L.name)} · ${n}</button>`}).join("")}</div></section>`:""}
     ${world?"":groups.filter(([g])=>byG[g]?.length).map(([g,t])=>{const col=g[0]==="S"?SAFE[g[1]].c:g==="EA"?ST.A.c:ST[g].c;const ks=byG[g].sort((x,y)=>S.cByK.get(x).properties.ru.localeCompare(S.cByK.get(y).properties.ru,"ru"));return `<section class="blk cgroup"><h3><span class="sw" style="background:${col}"></span>${t} <span class="saved">${ks.length}</span></h3><div class="chips">${ks.map(k=>`<button class="chip link" data-k="${k}">${esc(S.meta[k]?.flag||"")} ${esc(S.cByK.get(k).properties.ru)}</button>`).join("")}</div></section>`}).join("")}`;
 }
 function bindArea(){
+  importantFeed.bind();
   bindFinder();
   bindCrumbs(); const pc=$("#ppChange"); if(pc) pc.onclick=()=>openPassports(true);
   document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>select({type:"country",k:b.dataset.k},true));
