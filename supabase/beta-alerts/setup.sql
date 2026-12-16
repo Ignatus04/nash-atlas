@@ -29,6 +29,11 @@ begin
  if src='ca' then
    gen:=to_timestamp((payload#>>'{metadata,generated,timestamp}')::bigint);
    if gen is null or gen>t+interval '1 hour' or (select count(*) from jsonb_each(payload->'data') where value->>'advisory-state' in ('0','1','2','3'))<160 then raise exception 'bad data';end if;
+   -- Keep the last published nationwide warning until the source changes it.
+   insert into public.beta_alerts(source,checked,refreshed,generated,items,failed)
+   select 'ongoing',t,t,gen,coalesce(jsonb_agg(jsonb_build_object('kind','CA','id',key,'slug',value#>>'{eng,url-slug}','at',to_timestamp((value#>>'{date-published,timestamp}')::bigint))),'[]'::jsonb),false
+   from jsonb_each(payload->'data') where value->>'advisory-state'='3' and key~'^[A-Z]{2}$' and value#>>'{eng,url-slug}' ~ '^[a-z0-9-]+$'
+   on conflict(source) do update set checked=t,refreshed=t,generated=gen,items=excluded.items,failed=false where beta_alerts.generated<=gen;
    with live as (select key iso,value v,to_timestamp((value#>>'{date-published,timestamp}')::bigint) published from jsonb_each(payload->'data') where value->>'advisory-state'='3' and key~'^[A-Z]{2}$' and value#>>'{eng,url-slug}' ~ '^[a-z0-9-]+$'),
    changes as (select jsonb_build_object('id',iso,'kind','CA','at',published,'slug',v#>>'{eng,url-slug}') a from live join ca_baseline using(iso) where level<3 and published between t-interval '72 hours' and t
    union select a from public.beta_alerts b cross join lateral jsonb_array_elements(b.items) a join live on live.iso=a->>'id' where b.source='ca' and (a->>'at')::timestamptz>t-interval '72 hours')

@@ -1,0 +1,35 @@
+en UA:kyivindependent.com UA:kyivpost.com PK:dawn.com IN:thehindu.com
+en IL:timesofisrael.com PS:english.wafa.ps LB:lorient.today JO:jordantimes.com SY:english.enabbaladi.net
+en SD:sudantribune.com SS:radiotamazuj.org SO:garoweonline.com ET:addisstandard.com ER:shabait.com DJ:lanation.dj
+en KE:nation.africa UG:monitor.co.ug TZ:thecitizen.co.tz RW:newtimes.co.rw BI:iwacu-burundi.org
+en ZA:news24.com ZM:lusakatimes.com ZW:newsday.co.zw NA:namibian.com.na BW:mmegi.bw LS:lesothotimes.com SZ:times.co.sz
+en NG:premiumtimesng.com GH:graphic.com.gh LR:frontpageafricaonline.com SL:awokonewspaper.sl GM:thepoint.gm MW:mwnation.com
+en IR:tehrantimes.com IQ:rudaw.net YE:yementimes.com AF:tolonews.com TR:hurriyetdailynews.com EG:ahram.org.eg
+en SA:arabnews.com AE:thenationalnews.com QA:thepeninsulaqatar.com BH:newsofbahrain.com KW:kuwaittimes.com OM:timesofoman.com
+en BD:thedailystar.net NP:kathmandupost.com BT:kuenselonline.com LK:dailymirror.lk MV:sun.mv MM:irrawaddy.com
+en CN:chinadaily.com.cn TW:taipeitimes.com HK:scmp.com MO:macaubusiness.com JP:japantimes.co.jp KR:koreaherald.com KP:kcna.kp MN:montsame.mn
+en TH:bangkokpost.com VN:vnexpress.net LA:vientianetimes.org.la KH:phnompenhpost.com PH:inquirer.net ID:thejakartapost.com
+en SG:straitstimes.com MY:thestar.com.my BN:borneobulletin.com.bn TL:tatoli.tl AU:abc.net.au NZ:rnz.co.nz
+en PG:thenational.com.pg FJ:fijitimes.com.fj VU:dailypost.vu SB:solomonstarnews.com WS:samoaobserver.ws TO:matangitonga.to
+en KI:radio.gov.ki TV:tvbc.tv NR:nauru.gov.nr MH:marshallislandsjournal.com PW:islandtimes.org FM:kpress.info GU:guampdn.com CK:cookislandsnews.com
+en CA:cbc.ca US:apnews.com GB:theguardian.com IE:irishtimes.com IS:icelandreview.com MT:timesofmalta.com CY:cyprus-mail.com
+en JM:jamaica-gleaner.com BS:tribune242.com BB:nationnews.com TT:newsday.co.tt GY:stabroeknews.com BZ:amandala.com.bz
+en AG:antiguaobserver.com GD:nowgrenada.com LC:stluciatimes.com DM:dominicanewsonline.com KN:sknvibes.com VC:searchlight.vc SR:dwtonline.com
+en DE:dw.com AT:thelocal.at CH:swissinfo.ch FR:france24.com NL:nltimes.nl BE:brusselstimes.com LU:luxtimes.lu
+en SE:thelocal.se NO:newsinenglish.no DK:cphpost.dk FI:yle.fi EE:err.ee LV:lsm.lv LT:lrt.lt PL:tvpworld.com
+en CZ:radio.cz SK:spectator.sme.sk HU:telex.hu RO:romania-insider.com BG:novinite.com MD:moldpres.md SI:sta.si
+en GR:ekathimerini.com HR:croatiaweek.com RS:n1info.rs BA:sarajevotimes.com ME:vijesti.me XK:koha.net MK:mia.mk AL:tirana-times.com
+en IT:ansa.it ES:english.elpais.com PT:theportugalnews.com VA:vaticannews.va MC:monaco-tribune.com
+en AM:armenpress.am AZ:azertag.az GE:civil.ge KZ:astanatimes.com UZ:kun.uz KG:akipress.com TJ:asiaplustj.info TM:turkmenportal.com
+en LY:libyaherald.com MA:moroccoworldnews.com TN:tap.info.tn DZ:aps.dz MU:lexpress.mu SC:seychellesnewsagency.com
+ru RU:kommersant.ru BY:zerkalo.io UA:pravda.com.ua KZ:tengrinews.kz KG:24.kg TJ:asiaplustj.info
+es AR:lanacion.com.ar BO:eldeber.com.bo CL:latercera.com CO:eltiempo.com EC:eluniverso.com PE:elcomercio.pe
+es MX:eluniversal.com.mx GT:prensalibre.com SV:laprensagrafica.com HN:laprensa.hn NI:laprensani.com CR:nacion.com PA:prensa.com
+es DO:listindiario.com CU:granma.cu VE:eluniversal.com UY:elpais.com.uy PY:abc.com.py PR:elnuevodia.com ES:elpais.com
+fr HT:lenouvelliste.com CD:radiookapi.net CG:adiac-congo.com CF:radiondekeluka.org CM:cameroon-tribune.cm GA:gabonreview.com TD:alwihdainfo.com
+fr BF:lefaso.net ML:malijet.com NE:anp.ne SN:lesoleil.sn BJ:lanation.bj CI:fratmat.info GN:guineenews.org TG:republicoftogo.com
+fr MG:midi-madagasikara.mg KM:lagazettedescomores.com MR:ami.mr DJ:lanation.dj FR:lemonde.fr
+pt BR:folha.uol.com.br PT:publico.pt AO:jornaldeangola.ao MZ:jornalnoticias.co.mz CV:expressoilhas.cv GW:odemocratagb.com ST:telanon.info
+es GQ:ahoraeg.com AD:diariandorra.ad
+de LI:vaterland.li DE:tagesschau.de AT:derstandard.at
+it SM:sanmarinortv.sm IT:corriere.it

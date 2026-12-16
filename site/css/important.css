@@ -12,3 +12,7 @@
 #important summary{cursor:pointer;color:#adbed4;font-size:12px}
 #ov .critical-mark{pointer-events:auto;cursor:pointer;font:900 16px sans-serif;fill:white}
 #ov .critical-mark circle{stroke:white}
+#important h3{font:700 12px/1.5 var(--body);text-transform:uppercase;letter-spacing:.055em;color:#bed0e6;margin:15px 0 6px}
+#important details{margin:8px 0}
+#important details[data-section]>summary{color:#86daca;font-size:14px;padding:5px 0}
+#important a{overflow-wrap:anywhere}

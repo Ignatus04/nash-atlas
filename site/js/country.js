@@ -10,6 +10,7 @@ function renderCountry(k){
   $("#pbody").innerHTML=`
     ${crumbs([{t:"Весь мир",go:{type:"home"}},{t:f.properties.ru}])}
     <div class="p-head card-art"><div class="flag">${m.flag||(S.flags?.[k]?`<img src="${S.flags[k]}" alt="" style="width:40px;height:40px;border-radius:50%">`:"")}</div><div class="grow"><h1>${esc(f.properties.ru)}</h1><p>${esc(f.properties.en)}${m.sub?" · "+esc(subRu(m.sub)):""}</p></div></div>
+    ${document.querySelector(".beta-badge")?`<section id="important" data-iso="${esc(k)}" hidden></section>`:""}
     ${compareButton(k)}
     ${cityPhotosHTML(k)}
     ${entryBlock(k)}
@@ -23,6 +24,7 @@ function renderCountry(k){
     ${placesBlock(pl)}
     ${regs.length?regionNavHTML(k,regs):S.adm?(cities.length?`<section class="blk"><h2>Города</h2><div class="chips">${cities.map(c=>`<button class="chip link" data-city="${esc(cityKey(c))}">${esc(c[0])}</button>`).join("")}</div></section>`:""):`<section class="blk"><h2>Регионы</h2><p class="empty">Загружаю регионы…</p></section>`}
 `;
+  importantFeed.bind();
   bindCrumbs();bindNotes();bindPlaceLinks();bindChipsNav();fillCityPhotos(k);bindRegionNav();fillAds();
   if(!S.cdesc) ensureCityDescs().then(()=>{if(S.sel.type==="country"&&S.sel.k===k)renderCountry(k)});
   document.querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>ensureAdm().then(()=>select({type:"region",id:b.dataset.reg},true)));
