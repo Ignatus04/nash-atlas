@@ -33,3 +33,14 @@ pt BR:folha.uol.com.br PT:publico.pt AO:jornaldeangola.ao MZ:jornalnoticias.co.m
 es GQ:ahoraeg.com AD:diariandorra.ad
 de LI:vaterland.li DE:tagesschau.de AT:derstandard.at
 it SM:sanmarinortv.sm IT:corriere.it
+en NG:thecable.ng NG:punchng.com NG:dailytrust.com NG:vanguardngr.com NG:channelstv.com GH:myjoyonline.com
+en KE:standardmedia.co.ke KE:the-star.co.ke KE:theeastafrican.co.ke UG:newvision.co.ug SO:hiiraan.com ET:thereporterethiopia.com
+en SS:eyeradio.org SD:dabangasudan.org ZA:mg.co.za ZA:dailymaverick.co.za ZW:herald.co.zw
+en AF:ariananews.af AF:pajhwok.com PK:thenews.com.pk PK:tribune.com.pk IN:indianexpress.com IN:ndtv.com IN:hindustantimes.com
+en NP:thehimalayantimes.com NP:myrepublica.nagariknetwork.com BD:dhakatribune.com MM:mizzima.com MM:myanmar-now.org
+en LB:naharnet.com LB:today.lorientlejour.com IL:jpost.com IL:haaretz.com PS:maannews.net SY:syriadirect.org IQ:shafaq.com
+en ID:en.antaranews.com PH:philstar.com PH:rappler.com TW:focustaiwan.tw JP:mainichi.jp JP:asahi.com TH:nationthailand.com
+en NZ:nzherald.co.nz FJ:fijivillage.com PG:postcourier.com.pg NZ:1news.co.nz
+es CO:elespectador.com CO:semana.com EC:primicias.ec EC:elcomercio.com PE:rpp.pe MX:jornada.com.mx CL:biobiochile.cl
+fr BF:burkina24.com ML:maliweb.net NE:actuniger.com CD:7sur7.cd CD:actualite.cd HT:haitilibre.com SN:seneweb.com
+en US:cnn.com US:nytimes.com GB:reuters.com GB:independent.co.uk GB:news.sky.com US:washingtonpost.com

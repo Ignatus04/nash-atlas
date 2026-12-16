@@ -34,3 +34,47 @@
 #important .war p{color:#f5e3e7;margin:4px 0 8px}
 #important .war small,#important li small{color:#b4c3d6}
 #important details>p{font-size:13px;line-height:1.55}
+/* Only transform and fade the rings. No layout or JS animation loop. */
+#important header i{position:relative;flex:none;margin-inline:6px;box-shadow:0 0 0 3px #ff66742b}
+#important header i::before,#important header i::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.2px solid #ff7b88;pointer-events:none;animation:news-wave 2.8s cubic-bezier(.18,.58,.38,1) infinite}
+#important header i::after{animation-delay:-1.4s}
+@keyframes news-wave{0%{transform:scale(.82);opacity:0}14%{opacity:.95}100%{transform:scale(2.85);opacity:0}}
+#ov .critical-mark .echo{fill:none;stroke:#ff99a3;pointer-events:none;transform-origin:0 0;animation:map-echo 3s ease-out infinite}
+#ov .critical-mark.past .echo{display:none}
+@keyframes map-echo{from{transform:scale(1);opacity:.85}to{transform:scale(1.7);opacity:0}}
+#important .period{display:flex;padding:4px;gap:4px;margin:14px 0 10px;background:#0d192c;border:1px solid #263952;border-radius:14px}
+#important .period button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:10px;font-weight:700;color:#adbed4;transition:background .22s,color .22s}
+#important .period button[aria-pressed=true]{color:#eaf9ff;background:#28405b;box-shadow:0 2px 6px #0002}
+#important .period span{border-radius:20px;padding:1px 6px;background:#ffffff14;font-size:11px;font-variant-numeric:tabular-nums}
+#important .period button[aria-pressed=true] span{color:#8ce6d2}
+#important .history-note,#important .coverage{font-size:12px;margin:8px 0;color:#a6bad1}
+#important .news-cover{position:relative;isolation:isolate;display:block;overflow:hidden;height:86px;border-radius:10px;margin-bottom:10px;background:linear-gradient(125deg,#473055,#b8555d 49%,#feb47d)}
+#important .news-cover.water{background:linear-gradient(145deg,#173e61,#448ca6,#a0cdd3)}
+#important .news-cover.mountain{background:linear-gradient(135deg,#3b475e,#997586,#ffbb82)}
+#important .news-cover svg,#important .news-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#important .news-cover img{animation:news-fade .6s both;transition:transform .65s ease}
+#important .news-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#071426b0,transparent 58%)}
+#important .news-cover>span{position:absolute;z-index:1;bottom:6px;right:8px;font-size:10px;font-weight:500;max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white;text-shadow:0 1px 3px #000}
+#important .wars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#important .wars button{position:relative;display:block;min-width:0;padding:0;overflow:hidden;border-radius:13px;border:1px solid #39455f;background:#18283e;transition:border-color .25s}
+#important .wars button:first-child{grid-column:span 2}
+#important .wars button:hover{border-color:#ff8f91}
+#important .wars button:hover img{transform:scale(1.045)}
+#important .wars button>span:last-child{display:flex;align-items:center;gap:7px;line-height:1.25;padding:8px;font-size:12px}
+#important .wars .news-cover{margin:0;border-radius:0;height:62px}
+#important .wars button:first-child .news-cover{height:88px}
+#important .wars button:first-child>span:last-child{font-size:14px}
+#important .wars .news-cover>span{font-size:9px}
+#important .credits{display:grid;gap:3px;font-size:12px}
+#important article,#important .war{animation:news-rise .36s ease-out both}
+#important article.past .news-cover{filter:saturate(.6)}
+#important li.past .ic{background:#2a3c52}
+#important article:nth-of-type(2){animation-delay:.045s}
+#important article:nth-of-type(3){animation-delay:.09s}
+#important article:nth-of-type(4){animation-delay:.135s}
+@keyframes news-rise{from{transform:translateY(6px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes news-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #important *,#important header i::before,#important header i::after,#ov .critical-mark .echo{animation:none!important;transition:none!important;transform:none!important}
+ #important header i::before,#important header i::after,#ov .critical-mark .echo{display:none}
+}

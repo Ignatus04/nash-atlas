@@ -20,8 +20,8 @@ begin
  if not pg_try_advisory_xact_lock(hashtext('atlas_alerts.'||src)) then return;end if;
  begin
  perform set_config('http.curlopt_timeout_ms','16000',true);
- uri:=case src when 'gdacs' then 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromdate='||(current_date-7)||'&todate='||current_date||'&alertlevel=Red%3BOrange'
- else 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson' end;
+ uri:=case src when 'gdacs' then 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromdate='||(current_date-30)||'&todate='||current_date||'&alertlevel=Red%3BOrange'
+ else 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.geojson' end;
  select status,content::jsonb into code,payload from atlas_alerts.http_get(uri);
  if code is distinct from 200 then raise exception 'unavailable';end if;
    if jsonb_typeof(payload->'features') is distinct from 'array' or payload->>'type' is distinct from 'FeatureCollection' then raise exception 'bad data';end if;
@@ -30,15 +30,15 @@ begin
      if gen is null or gen>t+interval '1 hour' then raise exception 'bad date';end if;
    end if;
    with raw as (select x->'properties' p,x->>'id' uid,x#>'{geometry,coordinates}' coords from jsonb_array_elements(payload->'features') x where x#>>'{geometry,type}'='Point'),
-   candidates as (select coords,
+   candidates as (select coords,src='usgs' or (p->>'iscurrent'='true' and (p->>'todate')::timestamptz>t-interval '72 hours') active,
     case when src='usgs' then uid else p->>'eventid' end id,
     case when src='usgs' then 'EQ' else p->>'eventtype' end kind,
     lower(case when src='usgs' then p->>'alert' else coalesce(p->>'episodealertlevel',p->>'alertlevel') end) lvl,
     case when src='usgs' then to_timestamp((p->>'time')::bigint/1000.) else (p->>'datemodified')::timestamptz end dt
     from raw where (src='usgs' and uid~'^[a-zA-Z0-9_-]+$' and p->>'type'='earthquake')
-    or (src='gdacs' and p->>'iscurrent'='true' and p->>'eventid'~'^[0-9]+$' and p->>'eventtype' in ('EQ','TC','WF','FL','VO','TS') and (p->>'todate')::timestamptz>t-interval '72 hours' and (p->>'fromdate')::timestamptz<=t))
-    select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'level',lvl,'at',dt,'lng',coords->0,'lat',coords->1)) into result
-    from candidates where lvl in ('red','orange') and dt between t-interval '72 hours' and t and (coords->>0)::float between -180 and 180 and (coords->>1)::float between -90 and 90;
+    or (src='gdacs' and p->>'eventid'~'^[0-9]+$' and p->>'eventtype' in ('EQ','TC','WF','FL','VO','TS') and coalesce((p->>'todate')::timestamptz,(p->>'fromdate')::timestamptz)>t-interval '30 days' and (p->>'fromdate')::timestamptz<=t))
+    select jsonb_agg(jsonb_build_object('id',id,'active',coalesce(active,false),'kind',kind,'level',lvl,'at',dt,'lng',coords->0,'lat',coords->1)) into result
+    from candidates where lvl in ('red','orange') and dt between t-interval '30 days' and t and (coords->>0)::float between -180 and 180 and (coords->>1)::float between -90 and 90;
  insert into public.beta_alerts values(src,t,t,gen,coalesce(result,'[]'::jsonb),false) on conflict(source) do update set checked=t,refreshed=t,generated=gen,items=excluded.items,failed=false;
  exception when others then
    raise warning 'alert source % failed (%)',src,sqlstate;
