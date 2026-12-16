@@ -33,7 +33,7 @@ begin
    if kind is null then continue;end if;
    select array_agg(distinct iso) into countries from locations where strpos(' '||regexp_replace(title,'[^[:alnum:]]+',' ','g')||' ',' '||label||' ')>0;
    if coalesce(cardinality(countries),0)<>1 then continue;end if;
-   hits:=hits||jsonb_build_array(jsonb_build_object('id',countries[1],'kind',kind,'at',published,'host',host,'url',link));
+   hits:=hits||jsonb_build_array(jsonb_build_object('id',countries[1],'kind',kind,'at',published,'host',host,'url',link,'fingerprint',md5(regexp_replace(title,'[^[:alnum:]]','','g'))));
  end loop;
  insert into press_state values(feed,t,t,seen,hits) on conflict(id) do update set checked=t,success=t,seen=excluded.seen,items=hits;
 exception when others then
