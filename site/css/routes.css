@@ -43,3 +43,12 @@
 .walk-ai [data-ai-result]:not(:empty){margin-top:12px;font-size:14px;color:#92e7d4}
 .walk-ai p:last-child{margin-bottom:0}
 .walk .walk-reason{color:#92e7d4}
+.walk .walk-form{padding:12px 14px;background:#1a3043;border:1px solid #39536e;border-radius:14px;margin:12px 0}
+.walk-form label,.walk-ai label{display:block;color:#bdd1ea;font-size:13px;margin:10px 0}
+.walk-form input,.walk-form select,.walk-ai textarea{display:block;box-sizing:border-box;margin-top:6px;width:100%;min-width:0;background:#102036;border:1px solid #39536e;border-radius:10px;color:#fff;font:inherit;padding:10px;color-scheme:dark}
+.walk-form .walk-settings label{min-width:112px}
+.walk-form [data-hotels] button{white-space:normal;text-align:left;margin-top:6px}
+.walk-form [role=alert]{color:#ffbe99}
+.walk-ai [data-disable-ai]{background:transparent;color:#fff;margin-left:6px}
+.walk-choose [data-choice] details{margin:4px 0}
+.walk-choose [data-choice] label{display:block;margin:10px 0}

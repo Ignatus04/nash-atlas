@@ -19,3 +19,9 @@ for(let i=0;i<2;i++){
 assert.equal(requests,1);
 await assert.rejects(ctx.rankCitySights("Осло","nature",candidates),/limit/);
 console.log("PASS public fields only, cache, invalid ID, quota");
+const wishes=ctx.walkPreferences("Хочу парки и смотровые, без музеев");
+assert(!wishes.allowed({name:"Музей города"}));
+assert(!wishes.allowed({category:"museum"}));
+assert(wishes.liked({category:"park"}));
+assert(wishes.liked({category:"viewpoint"}));
+console.log("PASS free text interests and exclusions");
