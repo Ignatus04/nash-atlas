@@ -124,7 +124,7 @@ const importantFeed=(()=>{
     const label=["","СМИ региона","СМИ соседней страны","Местное СМИ"][refs[0].rank];
     return `<li id="important-${x.key}" class="${x.archive?"past":x.high?"severe":""} ${focus===x.key?"focused":""}">
       <span class="ic" aria-hidden="true">${icons[x.kind]||"⚠️"}</span>
-      <div>${coversFor(refs)}<b>${esc(x.title||names[x.kind])}</b>
+      <div><b>${esc(x.title||names[x.kind])}</b>
       ${x.mediaOnly?`<small class="press-only">${refs.length===1?"Один источник":"Без местного подтверждения"}</small>`:""}
       <small>${x.archive&&!x.mediaOnly?"За месяц · ":""}<time title="${date(x.when)}" data-stamp="${x.when}">${ago(x.when)}</time>${label?" · "+label:""}</small>
       <small>${refs.slice(0,3).map(r=>`<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.host)}</a>`).join(" · ")}</small>
@@ -153,6 +153,37 @@ const importantFeed=(()=>{
         &&(h===l.host||(l.host==="bbc.com"&&h==="bbc.co.uk"));
     }catch{return false}
   }
+  // Inline scenery stays behind each photo, including during loading and network errors.
+  function illustration(iso,kind){
+    const seed=[...(iso||kind||"")].reduce((n,c)=>n*31+c.charCodeAt(0),0)>>>0;
+    const bagan=iso==="MM",dunes=["SD","EG","SA","OM","KW","YE","JO"].includes(iso);
+    const water=["FL","FLOOD","TC","STORM","TS"].includes(kind);
+    const palette=bagan?"bagan":dunes?"sand":water?"sea":["violet","sea","gold","dusk"][seed%4];
+    const sun=bagan?217:77+seed%166;
+    const spire=(x,y,k)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M-25 0v-4h5v-5h4v-4h3q-2-9 5-15l-2-2 4-2 2-5-2-1 3-2 2-11 1-13 1 13 2 11 3 2-2 1 2 5 4 2-2 2q7 6 5 15h3v4h4v5h5v4Z"/>`;
+    const landmarks=bagan?`<g opacity=".56">${spire(52,88,.43)}${spire(144,83,.57)}${spire(233,86,.32)}${spire(263,79,.75)}</g>
+       <g>${spire(104,101,1.3)}${spire(162,100,.42)}${spire(193,99,.75)}${spire(296,96,.58)}</g>
+       <path fill="#fcb279" opacity=".8" d="M89 83q-2-11 5-16l3 2-4 14Zm-4 6v-3h15v3Zm101 0q1-6 4-9l-2 9Z"/>
+       <g transform="translate(155 25)"><path d="M-6 0a6 6 0 1 1 12 0C6 3 2 6 1 8h-2C-2 6-6 3-6 0M-1 9h2v2h-2Z"/></g>`:
+      dunes?'<path d="M44 97 98 52l37 45ZM110 97l43-36 32 36ZM159 97l29-21 25 21Z"/><path opacity=".6" fill="#ec9a67" d="m98 52-9 42-45 3ZM153 61l-7 32-36 4Z"/>':
+      water?'<path d="M0 74q34-9 75 4t91-2 84-3 70 0v47H0Z"/><path stroke="#bcecf8" stroke-width="1.4" fill="none" opacity=".55" d="M22 88q48-8 90 2t80-1 105 0M75 102q28-6 59 0t58-1"/>':
+      '<path d="m0 98 56-46 17 6 37-30 47 44 14-7 46 27 42-41 61 39v30H0Z"/><path fill="#eff5ff" opacity=".62" d="m85 49 25-21 31 29-19-9 3 10-17-15-6 7-1-6ZM242 68l17-17 16 11-13-3-7 7 1-5Z"/>';
+    return `<div class="news-art ${palette}" aria-hidden="true">
+      <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+        <circle cx="${sun}" cy="48" r="52" fill="#fff5c3" opacity=".1"/><circle cx="${sun}" cy="48" r="32" fill="#fff5c3" opacity=".2"/><circle cx="${sun}" cy="48" r="22" fill="#fff3c9"/>
+        <path fill="#fff4dd" opacity=".38" d="M0 35h53l42 3H0Zm161 7h70l18 2h-52ZM49 51h78l-47 2Zm151-30h55l65-5v7Z"/>
+        <g fill="currentColor">
+          <path opacity=".32" d="M0 53Q25 37 74 61T154 60Q174 55 209 66T274 56L320 37V120H0Z"/>
+          <path opacity=".49" d="M0 70Q35 55 86 76T185 76T275 66L320 62V120H0Z"/>
+          ${landmarks}
+          <path d="M0 88Q31 75 68 93T152 95Q215 83 263 93T320 82V120H0Z"/>
+          <path fill="#09152b" opacity=".53" d="M0 94Q63 115 119 101T233 108L320 90V120H0Z"/>
+        </g>
+      </svg><span>Иллюстрация</span></div>`;
+  }
+  function newsVisual(iso,kind,refs){
+    return `<div class="news-visual">${illustration(iso,kind)}${coversFor(refs)}</div>`;
+  }
   function coversFor(refs){
     // Each backup has its own matching article link and attribution.
     return refs.filter(articlePhoto).slice(0,3).map((ref,i)=>cover(ref,i>0)).join("");
@@ -168,10 +199,11 @@ const importantFeed=(()=>{
     // A report for a whole country cannot illustrate a specific subregion.
     const current=allEvents.find(x=>x.id===iso&&["STRIKE","ATTACK"].includes(x.kind)&&!x.mediaOnly);
     const photos=(current?.links||[]).filter(l=>iso==="PS"?/[-/]gaza[-/]/i.test(l.url):iso!=="CD");
-    return coversFor([...photos,{url,host:new URL(url).hostname.replace(/^www\./,""),photo:references.get(url)}]);
+    return newsVisual(iso,"STRIKE",[...photos,{url,host:new URL(url).hostname.replace(/^www\./,""),photo:references.get(url)}]);
   }
   function loadCovers(box){
     box.querySelectorAll(".news-cover img").forEach(img=>{
+      const ready=()=>img.closest(".news-cover")?.classList.add("ready");
       const hide=()=>{
         const a=img.closest(".news-cover"),next=a?.nextElementSibling;
         a?.remove();
@@ -180,14 +212,18 @@ const importantFeed=(()=>{
         next.hidden=false;
         backup.src=backup.dataset.img;
       };
+      img.addEventListener("load",ready,{once:true});
       img.addEventListener("error",hide,{once:true});
-      if(img.hasAttribute("src")&&img.complete&&!img.naturalWidth)hide();
+      if(img.hasAttribute("src")&&img.complete)img.naturalWidth?ready():hide();
     });
   }
-  function card(list,inside){
+  function card(list,inside,compact=false){
     const x=list[0],iso=codeOf(x);
     const head=iso&&!inside?`<button type="button" data-country="${iso}">${flag(iso)}<strong>${esc(x.location)}</strong><span aria-hidden="true">›</span></button>`:"";
-    return `<article class="${x.archive?"past":list.some(e=>e.high)?"severe":""} ${list.some(e=>e.key===focus)?"current":""}">${head}<ul>${list.map(row).join("")}</ul></article>`;
+    const visual=compact?"":newsVisual(iso,x.kind,list.flatMap(e=>e.links||[]));
+    const signal=compact?`<svg class="news-signal" viewBox="0 0 46 22" width="46" height="22" aria-hidden="true">
+      <path d="M1 12h10l4-6 5 13 6-16 5 12 3-3h11"/><path class="trace" d="M1 12h10l4-6 5 13 6-16 5 12 3-3h11"/></svg>`:"";
+    return `<article class="${compact?"compact ":""}${x.archive?"past":list.some(e=>e.high)?"severe":""} ${list.some(e=>e.key===focus)?"current":""}">${visual}${head}${signal}<ul>${list.map(row).join("")}</ul></article>`;
   }
   function group(list){
     const m=new Map();
@@ -252,7 +288,7 @@ const importantFeed=(()=>{
       ${selector}
       ${monthly?'<p class="history-note">Сводки за 30 дней и отдельные публикации СМИ. Даты относятся к сообщениям. Ситуация могла измениться.</p>':""}
       ${groups.slice(0,4).map(renderCard).join("")}
-      ${moreCards(groups,renderCard,open)}
+      ${moreCards(groups,g=>card(g,!!iso,true),open)}
       ${extra.length?`<h3>Ещё в СМИ</h3><p class="history-note">Этим сообщениям пока не хватает подтверждения для предупреждения на карте.</p>${extra.map(renderCard).join("")}`:""}
       ${!list.length&&(!iso||local.length)?`<p>${busy&&!rows.length?"Проверяем сводку…":offline||!rows.length?"Не удалось получить сводку.":local.length?"За 72 часа новых сообщений нет. Посмотрите сводку за 30 дней.":"По фильтру ничего не найдено. Это не гарантирует безопасность."}</p>`:""}
       ${offline?'<small class="pending">Нет связи с лентой.</small>':stale.length&&rows.length?`<small class="pending">Нет свежих данных · ${stale.map(k=>sources[k]||k).join(", ")}</small>`:""}
@@ -260,7 +296,7 @@ const importantFeed=(()=>{
       <details><summary>Откуда это</summary>
       <p>Счётчик показывает, по скольким странам и территориям удалось получить ленты. Поиск ограничен доступными СМИ и заголовками. Отсутствие сообщений не означает, что угроз нет.</p>
       <p>СМИ обновляются каждые 12 часов. Для отметки на карте за период до 72 часов о теме должны сообщить два разных издания, включая хотя бы одно из страны события, соседней страны или того же субрегиона. Первыми показаны ближайшие источники. Совпадение темы в заголовках не доказывает, что речь об одном происшествии.</p>
-      <p>Природные угрозы поступают от GDACS и Геологической службы США. Знак «!» показывает точку события, код страны открывает её карточку. Серые метки относятся к обзору за месяц. Обложки предоставлены изданиями. Нажмите на фото, чтобы открыть публикацию.</p>
+      <p>Природные угрозы поступают от GDACS и Геологической службы США. Ромб отмечает сводку по стране, треугольник показывает точку события. Серые метки относятся к обзору за месяц. Фото ведут на страницы изданий. Рисунки с пометкой «Иллюстрация» не изображают само событие.</p>
       <p>Список конфликтов неполный. Его обновляют вручную, дата обзора — ${reviewedDate}. Сводка может запаздывать. Следуйте местным экстренным оповещениям.</p></details>`;
     loadCovers(box);
     const toggle=box.querySelector(".news-more");
@@ -323,17 +359,20 @@ const importantFeed=(()=>{
     }
     overlay.selectAll("g.critical-mark").data(points,x=>x.key).join(enter=>{
       const g=enter.append("g").attr("class","critical-mark").attr("role","button").attr("tabindex",0);
-      g.append("circle").attr("class","core").attr("r",14);
-      g.append("circle").attr("class","echo").attr("aria-hidden","true").attr("r",14);
-      g.append("text").attr("y",5).attr("text-anchor","middle").text("!");
+      g.append("circle").attr("class","hit").attr("r",15);
+      g.append("circle").attr("class","echo").attr("aria-hidden","true").attr("r",9);
+      g.append("path").attr("class","core");
+      g.append("path").attr("class","symbol").attr("d","M0 -3.8V.7 M0 4v.1");
       g.append("title");
       return g;
     }).each(function(x){
       const p=proj([x.lng,x.lat]),g=d3.select(this),label=(x.archive?"За 30 дней · ":"")+(x.title||names[x.kind])+" · "+x.location;
       g.classed("past",!!x.archive).attr("transform",`translate(${sx(p[0])},${T.applyY(p[1])})`).attr("aria-label",label);
       g.select("title").text(label);
-      g.select("text").text(x.country?x.id:"!").attr("font-size",x.country?11:16);
-      g.select("circle").attr("fill",x.archive?"#465a72":x.high?"#bb273e":"#b34a05").attr("stroke-width",focus===x.key?4:2);
+      g.classed("urgent",!!x.high).classed("selected",focus===x.key);
+      g.select(".core").attr("d",x.country
+        ?"M-2-9Q0-11 2-9L9-2Q11 0 9 2L2 9Q0 11-2 9L-9 2Q-11 0-9-2Z"
+        :"M-2-8Q0-11.5 2-8L10 6Q11 8.5 8 8.5H-8Q-11 8.5-10 6Z");
     }).on("click",(e,x)=>{e.stopPropagation();show(x)}).on("keydown",(e,x)=>{if(["Enter"," "].includes(e.key)){e.preventDefault();show(x)}});
   }
   return {bind,draw,normalize};
