@@ -24,7 +24,7 @@
 #smartWalk strong{flex:1}
 #smartWalk span{font-size:23px}
 #smartWalk small{display:block;font:600 13px var(--body);margin-top:3px}
-#smartWalk+#cityTrip{margin-top:8px;font-size:15px}
+#smartWalk~#cityTrip{margin-top:8px;font-size:15px}
 .walk-settings{display:flex;flex-wrap:wrap;gap:6px}
 .walk-settings label{flex:1;font-size:12px;color:#bfd0e4}
 .walk-settings select{width:100%;margin-top:5px;padding:8px;color:var(--text);background:var(--panel-2)}
@@ -58,3 +58,28 @@
 .walk-tags .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .walk-picks .btn[aria-pressed=true]{background:#68d7bb;color:#0d2434}
 .walk-picks gmp-place-search{display:block;max-height:310px;overflow:auto}
+#smartWalk~#cityTrip{background:transparent;color:#bdd1ea;box-shadow:none;justify-content:center;margin:0;padding:10px 6px;font-size:14px}
+#smartWalk~#cityTrip span{display:none}
+#smartWalk~#cityTrip svg{width:18px;height:18px}
+#smartWalk~#cityTrip:hover{color:white}
+.walk .walk-edit,.walk .walk-export{margin:12px 0}
+.walk .walk-edit>summary,.walk .walk-export>summary{padding:11px 14px;border-radius:12px;border:1px solid #344961;font-weight:700}
+.walk-meta,.walk-point{display:flex;align-items:center;gap:10px}
+.walk-meta{margin:20px 0 12px;justify-content:space-between;color:#a6bcd1;font-size:13px}
+.walk-meta strong{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
+.walk-timeline{position:relative;isolation:isolate;padding:2px 0}
+.walk-timeline:before{content:"";position:absolute;inset:24px auto 24px 14px;border-left:2px dashed #526883;z-index:-1}
+.walk-point{padding:8px 0}
+.walk-point b{flex:0 0 30px;line-height:30px;text-align:center;color:#102237;background:#ff9057;border-radius:50%;font-size:14px}
+.walk-point div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.walk-point time{font-size:14px;color:#8de3d1;font-weight:700;font-variant-numeric:tabular-nums}
+.walk-point small{font-size:12px;margin-top:2px}
+.walk-timeline .walk-leg,.walk-timeline details{margin:5px 0 5px 40px;color:#b5cbe0;font-size:13px}
+.walk-timeline summary{padding:8px 10px;background:#1d3747;border-radius:10px;font-size:13px}
+.walk-timeline .walk-lunch summary{background:#352d2d;color:#ffbf99}
+
+.walk-disclosure{display:block;color:#b4c4d8;font-size:12px;line-height:1.4;margin:8px 0}
+#localWalk,#localWalk+#cityTrip{display:inline-flex;width:auto;vertical-align:middle;font-size:13px;margin:0 6px 8px 0;padding:9px 6px}
+#localWalk+#cityTrip svg{display:none}
+.walk [data-ai-state]:empty{display:none}
+.walk .walk-point .walk-reason{color:#91dfcf;font-weight:500;line-height:1.45}

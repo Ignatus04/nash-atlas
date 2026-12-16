@@ -7,7 +7,7 @@ function walkSettings(c,saved,build){
     const choices=[centre,...saved,...(hotel?[hotel]:[]),...(location?[location]:[])];
     const options=(selected)=>choices.map((p,i)=>`<option value="${i}" ${selected===p?"selected":""}>${esc(p.name)}</option>`).join("");
     return `<details class="walk-form">
-      <summary>${walkClock(state.start)} – ${walkClock(state.start+state.minutes)} · ${esc(state.from?.name||"Авто")} → ${esc(state.back?"К старту":state.to?.name||"Авто")}</summary>
+      <summary>${walkClock(state.start)} – ${walkClock(state.start+state.minutes)} · Старт и финиш</summary>
       <div class="walk-settings">
         <label>Начало<input type="time" data-time="from" value="${walkClock(state.start)}"></label>
         <label>Окончание<input type="time" data-time="to" value="${walkClock(state.start+state.minutes)}"></label>
@@ -16,7 +16,7 @@ function walkSettings(c,saved,build){
       <label>Куда<select data-to><option value="">Выбрать автоматически</option><option value="back" ${state.back?"selected":""}>Вернуться к старту</option>${options(state.back?null:state.to)}</select></label>
       <button class="btn small" data-locate>◎ Начать от меня</button>
       <label>Отель или адрес<input data-hotel maxlength="120" placeholder="Название или улица и дом"></label>
-      <button class="btn small" data-find-hotel>Найти на OSM</button>
+      <button class="btn small" data-find-hotel>Найти адрес</button>
       <div data-hotels></div>
       <small>Поиск адреса через OpenStreetMap. Координаты маршрута передаются FOSSGIS.</small>
       <p role="alert"></p><button class="btn" data-save-walk>Применить</button></details>`;

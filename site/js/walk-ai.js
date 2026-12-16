@@ -1,7 +1,7 @@
 "use strict";
 const betaWalkCache=new Map();
 async function rankCitySights(city,theme,sights,signal,wish=""){
-  // The input is the public OSM list, before any personal places are merged.
+  // Only explicitly supplied candidates are eligible. Never serialize place objects.
   const entries=sights.filter(p=>p.sight&&p.name.length<=120).sort((a,b)=>Number(b.kind===theme)-Number(a.kind===theme)).slice(0,20);
   if(entries.length<2)return [];
   const body=JSON.stringify({city:String(city).slice(0,120),theme,names:entries.map(x=>x.name),...(wish?{wish:wish.slice(0,350)}:{}),...(entries.some(x=>x.category)?{categories:entries.map(x=>x.category||"attraction")}:{})});
@@ -18,12 +18,15 @@ async function rankCitySights(city,theme,sights,signal,wish=""){
     if(betaWalkCache.size>=40)betaWalkCache.clear();
     betaWalkCache.set(body,items);
   }
-  return items.map(x=>{
-    const p=entries[x.id];
-    // Only display facts from the map. Generated descriptions can be speculative.
-    const why=p.category?walkTypes[p.category][1]+" · "+p.radius.toLocaleString("ru-RU",{maximumFractionDigits:1})+" км от центра по прямой":x.why;
-    return {p,why};
-  });
+  return items.map(x=>({p:entries[x.id],why:x.why}));
+}
+
+async function rankSavedWalk(city,theme,places,signal){
+  // Project to names only. Never include notes, coordinates, links or start / end addresses.
+  const entries=places.filter(p=>!p.sight&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&!/[<>\x00-\x1f]/.test(p.name)).slice(0,20);
+  const projected=entries.map(p=>({sight:true,name:p.name.trim()}));
+  const ranked=await rankCitySights(city,theme,projected,signal);
+  return new Map(ranked.map(x=>[entries[projected.indexOf(x.p)],x.why]));
 }
 // Apply common exclusions even if the provider is unavailable. No personal text goes to the model.
 function walkPreferences(wish){

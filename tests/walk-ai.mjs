@@ -25,3 +25,8 @@ assert(!wishes.allowed({category:"museum"}));
 assert(wishes.liked({category:"park"}));
 assert(wishes.liked({category:"viewpoint"}));
 console.log("PASS free text interests and exclusions");
+const saved=[{name:"Музей",note:"secret",lat:61,url:"private"},{name:"Парк",lng:5}];
+const picked=await ctx.rankSavedWalk("Берген","all",saved);
+assert(picked.has(saved[1]));
+assert.equal(requests,3);
+console.log("PASS saved selection only submits names");

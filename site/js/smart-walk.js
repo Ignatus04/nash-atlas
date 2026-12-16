@@ -1,8 +1,7 @@
 "use strict";
 // Candidate selection is local. Only coordinates go to the walking router.
 const walkThemes={
-  all:["Разное",null],
-  cafe:["Кафе",/кафе|кофе|café|cafe|coffee|espresso/i],
+  all:["Всё",null],
   culture:["Культура",/музе|галере|театр|выстав|museum|gallery|kunst|theat|musée/i],
   history:["История",/замок|крепост|дворец|собор|церков|храм|площад|ратуш|башн|истор|castle|church|palace|cathedral|fortress|tower|slott/i],
   nature:["Природа",/парк|сквер|сад|набереж|озер|пляж|лес|смотров|park|garden|beach|viewpoint|lake/i]
@@ -14,7 +13,7 @@ const walkPaces={
 };
 function walkPool(c,all,theme,required=new Set(),bounds={}){
   const pattern=walkThemes[theme][1];
-  const favourites={culture:0,history:0,nature:0,cafe:0,all:0};
+  const favourites={culture:0,history:0,nature:0,all:0};
   for(const p of all)if(!p.sight&&p.status==="want"){
     for(const k of Object.keys(favourites))if(walkThemes[k][1]?.test([p.name,...(p.tags||[])].join(" ")))favourites[k]++;
   }
@@ -23,10 +22,10 @@ function walkPool(c,all,theme,required=new Set(),bounds={}){
     const radius=distKm(c[2],c[3],+p.lat,+p.lng);
     const match=!!pattern?.test(title)||(theme!=="all"&&p.kind===theme);
     const affinity=p.sight&&theme==="all"?Math.min(1,favourites[p.kind]*.35):0;
-    const bonus=((p.quality||4.5)-4.5)*4+(bounds.liked?.(p)?3:0)+(p.aiWhy?4:0)+(p.sight?0:2)+affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
+    const bonus=((p.quality||4.5)-4.5)*4+(bounds.liked?.(p)?3:0)+(bounds.reasons?.has(p)?9:0)+(p.sight?0:2)+affinity+(match?2:0)+(p.status==="want"?1:0)-(p.status==="been"?1.5:0);
     const visit=p===bounds.from||p===bounds.to?0:walkThemes.culture[1].test(title)?75:walkThemes.nature[1].test(title)?40:30;
     const topic=p.sight&&theme==="all"?(/церков|собор|храм|church|cathedral/i.test(title)?"church":/театр|theat/i.test(title)?"theatre":/музе|museum/i.test(title)?"museum":p.kind):null;
-    return {p,radius,match,bonus,visit,topic,required:required.has(p)};
+    return {p,radius,match,bonus,visit,topic,why:bounds.reasons?.get(p),required:required.has(p)};
   }).filter(x=>Number.isFinite(x.radius)).sort((a,b)=>a.radius-b.radius);
   // Score all neighbourhoods locally before sending a limited set to the walking service.
   // Group nearby points around a fixed centre so a long chain cannot swallow several districts.
@@ -47,7 +46,7 @@ function walkPool(c,all,theme,required=new Set(),bounds={}){
   if(bounds.groups)bounds.groups.push(...groups);
   const pool=[];
   // Reserve central candidates even when lots of favourites are outside the centre.
-  for(const x of [...ranked.filter(x=>x.p===bounds.from||x.p===bounds.to),...ranked.filter(x=>x.required),...byScore.filter(x=>!x.p.sight).slice(0,6),...byScore.filter(x=>x.p.aiWhy),...districts.filter(x=>available.includes(x)).slice(0,6),...byScore]){
+  for(const x of [...ranked.filter(x=>x.p===bounds.from||x.p===bounds.to),...ranked.filter(x=>x.required),...byScore.filter(x=>!x.p.sight).slice(0,6),...byScore.filter(x=>x.why),...districts.filter(x=>available.includes(x)).slice(0,6),...byScore]){
     if(!pool.includes(x)&&(x.p===bounds.from||x.p===bounds.to||x.required||pool.every(y=>distKm(+x.p.lat,+x.p.lng,+y.p.lat,+y.p.lng)>.035)))pool.push(x);
     if(pool.length===20)break;
   }
@@ -98,37 +97,48 @@ function walkPlan(pool,matrix,pace,mixed=false,bounds={}){
 function walkClock(minutes){
   return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
 }
-function walkSchedule(plan,legs,pace,start,minutes){
+function walkSchedule(plan,legs,pace,start,minutes,city){
   const [,,maxMetres,maxLeg,maxMinutes]=walkPaces[pace];
   if(legs?.length!==plan.length-1||legs.some(l=>!l.transit&&(!Number.isFinite(l.distance)||!Number.isFinite(l.duration)||l.distance>maxLeg))||
      legs.reduce((v,l)=>v+(l.transit?0:l.distance),0)>maxMetres)return null;
   let now=start,afterRide=false,visits=0;
-  const rows=plan.map(({p,visit,match},i)=>{
+  const rows=plan.map(({p,visit,match,why},i)=>{
     const leg=legs[i-1],walking=leg&&!leg.transit?Math.ceil(leg.duration/60):0;
     const lunch=visit&&++visits===4;
-    let html=lunch?'<p class="walk-break">Перерыв на обед · 45 мин</p>':"";
-    if(lunch)now+=45;
+    let html="";
+    if(lunch){
+      const previous=plan[i-1].p;
+      html=city?`<details class="walk-lunch"><summary>Обед · 45 мин</summary><small>Где поесть рядом с «${esc(previous.name)}»</small>${mapSearchLinks(city,"Кафе рядом с "+previous.name)}</details>`:"";
+      now+=45;
+    }
     if(leg?.transit){
       now+=Math.ceil(25+4*distKm(plan[i-1].p.lat,plan[i-1].p.lng,p.lat,p.lng));
       afterRide=true;
-      html+='<p class="walk-break">Общественный транспорт · '+i+' → '+(i+1)+'</p>'+tripDirections([plan[i-1].p,p],true);
-    }else if(leg)html+='<small>↓ '+Math.round(leg.distance)+' м · '+walking+' мин пешком</small>';
+      html+='<details class="walk-ride"><summary>На транспорте · проверить путь</summary>'+tripDirections([plan[i-1].p,p],true)+'</details>';
+    }else if(leg)html+='<div class="walk-leg">'+walking+' мин пешком · '+Math.round(leg.distance)+' м</div>';
     now+=walking;
-    html+='<div class="trip-stop"><b>'+(i+1)+'</b><span>'+esc(p.name)+'<small>'+(visit?(afterRide?'':walkClock(now)+' – '+walkClock(now+visit)+' · ')+visit+' мин':(i?'Финиш':'Старт')+' · '+(afterRide?'ориентир ':'')+walkClock(now))+(match?' · по интересам':'')+(p.sight?' · Google Maps ★ '+p.rating+' ('+p.votes+') · '+sightLink(p):'')+'</small>'+(p.aiWhy?'<small class="walk-reason">✦ '+esc(p.aiWhy)+'</small>':'')+'</span></div>';
+    const time=afterRide?"":walkClock(now);
+    const caption=visit?visit+" мин":i?"Финиш":"Старт";
+    html+=`<div class="walk-point"><b>${i+1}</b><div><strong>${esc(p.name)}</strong><small>${caption}${match?" · по интересам":""}${p.sight?' · Google Maps ★ '+p.rating+' ('+p.votes+') · '+sightLink(p):""}</small>${why?`<small class="walk-reason">✦ ИИ · ${esc(why)}</small>`:""}</div>${time?`<time>${time}</time>`:""}</div>`;
     now+=visit;
     return html;
   });
   return now-start>(minutes??maxMinutes)?null:{end:now,html:rows.join("")};
 }
-function openSmartWalk(c,places){
+function walkFood(p){
+  return /(?:^|[^а-яёa-z])(?:кафе|кофейн[яи]|ресторан|кофе|café|cafe|coffee|restaurant|espresso|bistro|пиццерия)(?:$|[^а-яёa-z])/i.test([p.name,...(p.tags||[])].join(" "));
+}
+function openSmartWalk(c,places,useAI=false){
+  let recommendations=new Map(),requestAI=useAI;
+
   const saved=places.filter(p=>p.lat!=null&&p.lng!=null&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180);
   const body=$("#pbody"),cache=new Map();
   const required=new Set();
   const keyGoogle=document.querySelector("meta[name=atlas-places-key]")?.content;
-  const topics={all:"Достопримечательности",culture:"Музеи и галереи",nature:"Парки и смотровые",history:"Исторические места",cafe:"Кофейни"};
+  const topics={all:"Достопримечательности",culture:"Музеи и галереи",nature:"Парки и смотровые",history:"Исторические места"};
   const batches=walkBatches(saved);
   const searches=new Map();
-  let all=saved,discover=!!keyGoogle;
+  let all=saved,discover=!!keyGoogle&&saved.length<2;
   let anchor=null,mixed=true,theme="all",pace="normal",start=600,lastPool,lastMatrix;
   if(TILES&&(basemap==="none"||!tilesOk))setBasemap("otm");
   if(MOB())setSheet("half");
@@ -148,6 +158,9 @@ function openSmartWalk(c,places){
     body.innerHTML=`<section class="trip walk">
       <div class="backrow"><button class="btn small" data-back-city>← К городу</button>${closeCardButton}</div>
       <h2>${esc(c[0])} · Маршрут на день</h2>
+      <div class="trip-summary" role="status">${tripWalker} Строим маршрут…</div>
+      <small data-ai-state aria-live="polite"></small>
+      <details class="walk-edit"><summary>Изменить маршрут</summary>
       ${settings.render()}
       ${anchor?`<p>Отдельная прогулка в районе «${esc(anchor.name)}»</p><button class="btn small" data-centre>Вернуться в центр</button>`:""}
       <div class="trip-links"><button class="btn small" data-mode="mixed" aria-pressed="${mixed}">Пешком + транспорт</button><button class="btn small" data-mode="foot" aria-pressed="${!mixed}">Только пешком</button></div>
@@ -163,11 +176,13 @@ function openSmartWalk(c,places){
         <label>Темп<select class="btn small" id="walkPace">${options(walkPaces,pace)}</select></label>
       </div>
       <p>Пешком · до ${walkPaces[pace][2]/1000} км за день · до ${walkPaces[pace][3]/1000} км между точками</p>
-      <div class="trip-summary" role="status">${tripWalker} Сравниваем пешие пути…</div>
+      ${saved.length>=2?'<button class="btn small" data-manual>Собрать вручную</button>':""}
+      </details>
       <div data-plan></div>
-      ${saved.length>=2?'<button class="btn small" data-manual>Открыть обычный конструктор</button>':""}
     </section>`;
+    $("#panel").scrollTop=0;
     const panel=body.querySelector(".walk"),out=panel.querySelector("[data-plan]"),msg=panel.querySelector("[role=status]");
+    const edit=panel.querySelector(".walk-edit");
     const trip=cityTrip={city:c,observer,key:cityKey(c),panel,stops:[]};
     const active=()=>cityTrip===trip&&panel.isConnected;
     panel.querySelector("[data-back-city]").onclick=()=>closeCityTrip(true);
@@ -190,6 +205,7 @@ function openSmartWalk(c,places){
       const tag=e.target.closest("[data-theme]"),batch=e.target.closest("[data-batch]"),group=e.target.closest("[data-group]");
       if(tag){
         theme=tag.dataset.theme;
+        if(useAI){requestAI=true;recommendations.clear()}
         for(const p of required)if(p.sight)required.delete(p);
         if(anchor?.sight)anchor=null;
         build();
@@ -243,21 +259,28 @@ function openSmartWalk(c,places){
       finally{clearTimeout(timeout)}
     }
     let picks=discover?(sights||[]).filter(p=>!saved.some(q=>distKm(p.lat,p.lng,q.lat,q.lng)<.055)):[];
-    if(theme==="cafe"&&picks.length){
-      const best=picks[0];
-      host.insertAdjacentHTML("beforeend",`<details><summary>Отзывы Google · ${esc(best.name)}</summary></details>`);
-      const reviews=host.lastElementChild;
-      reviews.ontoggle=()=>{
-        if(!reviews.open||reviews.childElementCount>1)return;
-        reviews.insertAdjacentHTML("beforeend",`<gmp-place-details><gmp-place-details-place-request place="${esc(best.googleId)}"></gmp-place-details-place-request><gmp-place-name></gmp-place-name><gmp-place-rating></gmp-place-rating><gmp-place-reviews></gmp-place-reviews></gmp-place-details>`);
-      };
-      if(saved.length>=2)picks=picks.slice(0,1);
-    }
     all=saved.concat(picks);
-    const bounds={...prefs,groups:[],liked:p=>theme!=="all"&&walkThemes[theme][1].test(p.name)};
+    const notice=panel.querySelector("[data-ai-state]");
+    const autoPlaces=saved.filter(p=>!walkFood(p));
+    if(requestAI){
+      const controller=trip.controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),22000);
+      msg.textContent="ИИ выбирает остановки…";
+      try{
+        const ranked=await rankSavedWalk(c[0],theme,autoPlaces.slice().sort((a,b)=>Number(b.status==="want")-Number(a.status==="want")||distKm(c[2],c[3],a.lat,a.lng)-distKm(c[2],c[3],b.lat,b.lng)),controller.signal);
+        if(!active())return;
+        recommendations=ranked;
+        if(!ranked.size)notice.textContent="Мало мест для ИИ. Строим обычный маршрут.";
+      }catch(error){
+        if(!active())return;
+        notice.textContent=(error.message==="limit"?"Лимит ИИ исчерпан.":"ИИ недоступен.")+" Строим маршрут без ИИ.";
+      }finally{clearTimeout(timer)}
+      requestAI=false;
+    }
+    const bounds={...prefs,reasons:recommendations,groups:[],liked:p=>theme!=="all"&&walkThemes[theme][1].test(p.name)};
     const candidates=[...new Set([...all,...[prefs.from,prefs.to].filter(Boolean)])];
     const pinned=p=>p===prefs.from||p===prefs.to||required.has(p);
-    const pool=walkPool(origin,candidates,theme,required,{...bounds,allow:p=>pinned(p)||(required.size<2&&(!anchor||distKm(origin[2],origin[3],p.lat,p.lng)<=1.5))});
+    const pool=walkPool(origin,candidates,theme,required,{...bounds,allow:p=>pinned(p)||(required.size<2&&(autoPlaces.length<2||!walkFood(p))&&(!anchor||distKm(origin[2],origin[3],p.lat,p.lng)<=1.5))});
     const savedSet=new Set(saved);
     const groups=bounds.groups.filter(g=>g.items.some(x=>savedSet.has(x.p)));
     if(saved.length)panel.querySelector("[data-choice]").closest("details").querySelector("summary").textContent="Мои места · "+saved.length+" · групп: "+groups.length+" · выбрано: "+required.size;
@@ -269,8 +292,8 @@ function openSmartWalk(c,places){
       `<small>Новых мест для маршрута · ${picks.length}. В списке Google выше могут быть и другие места.</small>`);
     const separate=()=>{
       const missed=[...required].filter(p=>!trip.stops.includes(p));
-      if(missed.length)out.innerHTML+=`<p class="walk-break">Не вошли в выбранный темп и время · ${missed.map(p=>esc(p.name)).join(", ")}. Попробуйте другой темп или перенесите часть мест на другой день.</p>`;
-      const others=all.filter(p=>!trip.stops.includes(p)).sort((a,b)=>distKm(c[2],c[3],a.lat,a.lng)-distKm(c[2],c[3],b.lat,b.lng));
+      if(missed.length)out.innerHTML+=`<details><summary>На другой день · ${missed.length}</summary><p>${missed.map(p=>esc(p.name)).join(", ")}</p></details>`;
+      const others=all.filter(p=>!trip.stops.includes(p)&&!required.has(p)).sort((a,b)=>distKm(c[2],c[3],a.lat,a.lng)-distKm(c[2],c[3],b.lat,b.lng));
       // Offer a separate neighbourhood only when there is another place nearby.
       if(!anchor&&!prefs.from&&!prefs.to){
         const away=others.filter(p=>distKm(c[2],c[3],p.lat,p.lng)>2);
@@ -282,10 +305,15 @@ function openSmartWalk(c,places){
       }
       if(others.length)out.innerHTML+=`<details><summary>Другие места · ${others.length}</summary><p>Места вне прогулки. Расстояния по прямой от центра.</p>${others.map(p=>`<p>${esc(p.name)} · ${distKm(c[2],c[3],p.lat,p.lng).toFixed(1)} км ${sightLink(p)} ${required.has(p)?" · выбрано":`<button class="btn small" data-add-stop="${indexes.get(p)}">Включить в день</button>`}</p>`).join("")}</details>`;
     };
-    const empty=()=>{msg.textContent="Маршрут не помещается в выбранные условия. Увеличьте время или измените точки старта и финиша.";separate()};
+    const empty=()=>{edit.open=true;msg.textContent="Маршрут не помещается в выбранные условия. Увеличьте время или измените точки старта и финиша.";separate()};
     if(pool.length<2){
       msg.textContent="Для маршрута нужны два разных места. Добавьте список из карт или измените выбор.";
-      panel.querySelector(".walk-picks details").open=true;
+      edit.open=true;
+      const imports=panel.querySelector(".walk-picks details");
+      imports.open=true;
+      edit.before(imports);
+      imports.querySelector("summary").textContent="Добавить места из карт";
+      edit.hidden=!saved.length&&!keyGoogle;
       separate();
       return;
     }
@@ -312,18 +340,20 @@ function openSmartWalk(c,places){
       trip.stops=plan.map(x=>x.p);
       trip.rides=plan.flatMap((x,i)=>x.byTransit?[i-1]:[]);
       trip.onWalk=result=>{
-        const schedule=walkSchedule(plan,result.legs,pace,start,prefs.minutes);
+        const schedule=walkSchedule(plan,result.legs,pace,start,prefs.minutes,c);
         if(!schedule){trip.stops=[];empty();return false}
+        if(recommendations.size)notice.textContent=plan.some(x=>x.why)?"✦ ИИ отметил места по пути":"Выбор ИИ не поместился в маршрут.";
         let links="",first=0;
         for(const end of [...trip.rides,plan.length-1]){
           if(end>first)links+=(trip.rides.length?`<small>Пешком · ${first+1} → ${end+1}</small>`:"")+tripDirections(trip.stops.slice(first,end+1));
           first=end+1;
         }
-        out.innerHTML=`<strong>${trip.rides.length?"Старт в "+walkClock(start)+" · переездов: "+trip.rides.length:walkClock(start)+" – "+walkClock(schedule.end)} · остановок: ${plan.length}</strong>
-          <p>Примерный план с остановками. Проверьте часы работы перед выходом.</p>
-          ${theme!=="all"&&!plan.some(x=>x.match)?"<p>Совпадений по интересам рядом нет. Показываем другие места.</p>":""}
-          ${trip.rides.length?"<p>Пунктир обозначает переезд условно. Проверьте доступность транспорта и расписание в картах. На каждый переезд заложен ориентировочный запас времени, без проверки расписания.</p>":""}
-          ${schedule.html}<details><summary>Кафе и отзывы рядом с «${esc(plan[Math.min(2,plan.length-1)].p.name)}»</summary>${mapSearchLinks(c,"Кафе рядом с "+plan[Math.min(2,plan.length-1)].p.name)}</details>${links}`;
+        out.innerHTML=`<div class="walk-meta"><strong>${walkClock(start)}${trip.rides.length?" · старт":" – "+walkClock(schedule.end)}</strong><span>Остановок · ${plan.length}</span></div>
+          ${theme!=="all"&&!plan.some(x=>x.match)?"<small>Совпадений по интересам рядом нет.</small>":""}
+          ${trip.rides.length?"<small>Пунктир — переезд. Уточните расписание в картах.</small>":""}
+          <div class="walk-timeline">${schedule.html}</div>
+          ${links?`<details class="walk-export"><summary>Открыть пеший маршрут в картах</summary>${links}</details>`:""}
+          <small>Время примерное. Проверьте часы работы перед выходом.</small>`;
         separate();
         return true;
       };

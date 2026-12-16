@@ -3,13 +3,15 @@ function renderCity(c){
   setCountryArt(c[4]);
   const [ru,en,lat,lon,iso,adm,pop]=c, cf=S.cByK.get(iso), reg=regionOfCity(c);
   const ck=cityKey(c); const pl=placesIn(x=>placeCity(x)===ck||distKm(lat,lon,x.lat,x.lng)<3);
+  const canRank=!!document.querySelector(".beta-badge")&&!!CFG.supabaseUrl&&pl.filter(p=>!walkFood(p)).length>=2;
   const crumb=[{t:"Весь мир",go:{type:"home"}},{t:cf?.properties.ru||iso,go:{type:"country",k:iso}}];
   if(reg) crumb.push({t:reg.properties.ru,go:{type:"region",id:reg.properties.id}}); crumb.push({t:ru});
   $("#pbody").innerHTML=`
     ${crumbs(crumb)}
     <div class="p-head card-art"><div class="flag">${S.meta[iso]?.flag||""}</div><div class="grow"><h1>${esc(ru)}</h1><p>${esc([en!==ru?en:"",pop?"население около "+fmtPop(pop):""].filter(Boolean).join(" · "))}</p></div></div>
-    <button class="btn" id="smartWalk"><span aria-hidden="true">✦</span><strong>Умный маршрут<small>Пешком и на транспорте · 1 день</small></strong><span aria-hidden="true">→</span></button>
-    ${pl.length>=2?'<button class="btn" id="cityTrip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>Обычный конструктор<span aria-hidden="true">→</span></button>':""}
+    <button class="btn" id="smartWalk"><span aria-hidden="true">✦</span><strong>${canRank?"Собрать с ИИ":"Маршрут на день"}<small>${canRank?"Прогулка на день по моим местам":pl.length>=2?"Собрать из моих мест":"Выбрать места для прогулки"}</small></strong><span aria-hidden="true">→</span></button>
+    ${canRank?'<small class="walk-disclosure">При нажатии ИИ Cloudflare получит город и до 20 названий мест. Заметки и координаты ему не отправляются.</small><button class="btn small" id="localWalk">Маршрут без ИИ</button>':""}
+    ${pl.length>=2?'<button class="btn" id="cityTrip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>Собрать вручную<span aria-hidden="true">→</span></button>':""}
     <p class="trip-info"><small>Для расчёта пешего пути координаты мест (до 20 кандидатов в умном режиме) передаются <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> и сохраняются в журнале сервера.</small></p>
     ${cityDesc(c)?`<p class="lead-d">${esc(cityDesc(c))}</p>`:""}
     ${cityGalleryHTML()}
@@ -19,7 +21,8 @@ function renderCity(c){
 
     <section class="blk"><div class="row2"><a class="btn small" href="${gmapsSearch(en+", "+(cf?.properties.en||""))}" target="_blank" rel="noopener">Открыть в Google Картах</a></div></section>`;
   bindCrumbs();bindNotes();bindPlaceLinks();fillCityGallery(c);
-  if($("#smartWalk")) $("#smartWalk").onclick=()=>openSmartWalk(c,pl);
+  if($("#smartWalk")) $("#smartWalk").onclick=()=>openSmartWalk(c,pl,canRank);
+  if($("#localWalk"))$("#localWalk").onclick=()=>openSmartWalk(c,pl);
   if($("#cityTrip")) $("#cityTrip").onclick=()=>openCityTrip(c,pl);
   if(!S.cdesc) ensureCityDescs().then(()=>{if(cityDesc(c)&&S.sel.type==="city"&&S.sel.key===ck){const h=document.querySelector("#pbody .p-head");if(h&&!document.querySelector(".lead-d"))h.insertAdjacentHTML("afterend",`<p class="lead-d">${esc(cityDesc(c))}</p>`)}});
 }
