@@ -25,7 +25,7 @@ function renderFilter(){
   $("#pbody").innerHTML=`${crumbs([{t:"Весь мир",go:{type:"home"}},{t:"Поиск"}])}
     <div class="p-head"><div class="grow"><h1>${esc(F.label)}</h1><p>${pl.length?`${pl.length} ${ruPlural(pl.length,"место","места","мест")}`:""}${pl.length&&ks.length?" в ":""}${ks.length?`${ks.length} ${ruPlural(ks.length,"стране","странах","странах")}`:""} · въезд ${esc(whoText())}</p></div></div>
     <section class="blk"><div class="row2"><button class="btn small ghost" id="fClear">Сбросить фильтр</button></div></section>
-    ${pl.length?`<section class="blk"><h2>Места</h2><div class="list">${pl.slice(0,200).map(placeItem).join("")}</div></section>`:""}
+    ${pl.length?placesBlock(pl,"Места"):""}
     ${!pl.length&&ks.length?`<section class="blk"><h2>Страны</h2><div class="chips">${ks.map(k=>`<button class="chip link" data-k="${k}">${esc(S.meta[k]?.flag||"")} ${esc(S.cByK.get(k).properties.ru)}</button>`).join("")}</div></section>`:""}`;
   bindCrumbs();bindPlaceLinks();$("#fClear").onclick=clearFilter;
   document.querySelectorAll("#pbody [data-k]").forEach(b=>b.onclick=()=>select({type:"country",k:b.dataset.k},true));

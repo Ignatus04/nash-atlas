@@ -21,10 +21,31 @@ function renderPlacesTab(){
       <p class="pv-lead">${all.length} ${ruPlural(all.length,"место","места","мест")} в ${new Set(all.map(p=>p.k)).size} ${ruPlural(new Set(all.map(p=>p.k)).size,"стране","странах","странах")}</p>
       ${add}
       <div class="chips pv-fs" role="group" aria-label="Показать места">${chip("","Все",all.length)}${[...Object.keys(PIN),"none"].filter(k=>cnt.get(k)).map(k=>chip(k,pinOf(k==="none"?"":k).label,cnt.get(k))).join("")}</div>
-      ${groups.map((g,gi)=>(gi===2?adSlotHTML("places"):"")+`<section class="blk pv-g"><h2><button class="plain pv-c" data-ck="${esc(g.k)}">${flagImg(g.k)}<span>${esc(g.name)}</span></button> <span>${g.v.length}</span></h2><div class="list">${byLoc(g.v).map(placeItem).join("")}</div></section>`).join("")}`;
+      <div class="places-index"></div>`;
+    const index=$("#pbody .places-index");
+    const search=document.createElement("input");
+    if(list.length>8){
+      search.type="search";search.className="txt stack-search";
+      search.placeholder="Найти страну, город или место";search.setAttribute("aria-label",search.placeholder);
+      index.before(search);
+    }
+    function display(start=0){
+      const q=nz(search.value);
+      const found=q?groups.map(g=>nz(g.name).includes(q)?g:{...g,v:g.v.filter(p=>nz([p.name,p.city,p.tags?.join(" "),p.note,placeLoc(p).city].join(" ")).includes(q))}).filter(g=>g.v.length):groups;
+      index.innerHTML=found.slice(start,start+10).map((g,gi)=>(gi===2?adSlotHTML("places"):"")+placesBlock(g.v,g.name,g)).join("")||'<p class="empty">Ничего не найдено</p>';
+      if(found.length>10){
+        index.insertAdjacentHTML("beforeend",`<div class="stack-nav"><button aria-label="Предыдущие страны" data-cprev ${start?"":"disabled"}>←</button><span role="status">${start+1}–${Math.min(start+10,found.length)} из ${found.length}</span><button aria-label="Следующие страны" data-cnext ${start+10>=found.length?"disabled":""}>→</button></div>`);
+        for(const b of index.querySelectorAll("[data-cprev],[data-cnext]"))b.onclick=()=>{display(start+(b.hasAttribute("data-cprev")?-10:10));search.scrollIntoView({block:"start"});index.querySelector("button")?.focus({preventScroll:true})};
+      }
+      index.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>select({type:"country",k:b.dataset.ck},true));
+      bindPlaceSets();fillAds();
+      const only=index.querySelector(".stack-switch");
+      if(q&&found.length===1&&only?.getAttribute("aria-expanded")==="false")only.click();
+    }
+    search.oninput=()=>display();
+    display();
     document.querySelectorAll("[data-plf]").forEach(b=>b.onclick=()=>{S.plf=b.dataset.plf;renderPlacesTab()});
-    document.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>select({type:"country",k:b.dataset.ck},true));
-    bindPlaceLinks();fillAds();
+
   }
   const a=$("#pvAdd"); if(a) a.onclick=openAdd;
   const sc=$("#pvCard"); if(sc) sc.onclick=shareCard;

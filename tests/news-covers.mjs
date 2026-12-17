@@ -13,27 +13,24 @@ assert.equal(preview("aljazeera.com","https://www.aljazeera.com/news/article",'<
 const item=u=>`<url><loc>${u}</loc><news:news><news:title><![CDATA[Sample headline of article]]></news:title><news:publication_date>2026-12-01T10:00:00Z</news:publication_date></news:news></url>`;
 assert.deepEqual(entries(host,item(url)+item("https://example.com/article")).map(x=>x.url),[url]);
 const src=fs.readFileSync("site/js/important.js","utf8");
-const {imageHosts,setExpanded,moreCards,conflictCover,card,loadCovers}=vm.runInNewContext(src.replace("return {bind,draw,normalize};","return {imageHosts,setExpanded,moreCards,conflictCover,card,loadCovers};")+"\nimportantFeed",{URL,esc:String,flagImg:()=>"",S:{meta:{}}});
+const {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers}=vm.runInNewContext(src.replace("return {bind,draw,normalize};","return {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers};")+"\nimportantFeed",{URL,esc:String,flagImg:()=>"",S:{meta:{}}});
 assert.deepEqual(JSON.parse(JSON.stringify(imageHosts)),images);
-assert.equal(moreCards([1,2,3,4],String,false),"");
-const html=moreCards(Array(12).fill("card"),String,false);
-assert.match(html,/news-count">8</);assert.match(html,/aria-expanded="false"/);assert.match(html,/news-overflow" inert/);
-const label={},list={},button={setAttribute(k,v){this[k]=v},querySelector:()=>label};
-const fold={querySelector:s=>s===".news-more"?button:list};
-for(const next of [true,false,true]){
-  setExpanded(fold,next);
-  assert.equal(list.inert,!next);assert.equal(button["aria-expanded"],String(next));
-  assert.equal(label.textContent,next?"Свернуть":"Показать ещё");
-}
-console.log("PASS article metadata, trusted publisher URLs, feed parity and reversible news disclosure");
-const fallback=conflictCover("MM");
+assert.equal(pager(2,0,"main",2),"");
+assert.match(pager(7,2,"main",2),/3–4 из 7/);
+const reports=["UA","MM","SD","UA","PS","CN","BY","JP"].map((id,i)=>({country:true,id,kind:"STRIKE",report:{at:i},links:[{}]}));
+reports[7].mediaOnly=true;
+assert.equal(rankedConflicts(reports).map(x=>x.id).join(","),"BY,CN,PS,UA,SD");
+reports[1].report.at=15;
+assert.equal(rankedConflicts(reports)[0].id,"MM");
+assert.equal(rankedConflicts([]).length,0);
+const fallback=newsVisual("MM","STRIKE",[]);
 assert.match(fallback,/news-art bagan/);
 assert.match(fallback,/Иллюстрация/);
 const story={country:true,id:"MM",kind:"STRIKE",title:"Сводка",location:"Мьянма",key:"example",when:Date.now(),links:[{host,url,photo:pic}]};
 const front=card([story,story],false);
 assert.equal(front.match(/class="news-visual"/g).length,1);
 assert(front.includes(pic)&&front.includes("news-art bagan"));
-const overflow=moreCards(Array(6).fill([story]),g=>card(g,false,true),false);
+const overflow=Array(2).fill(card([story],false,true)).join("");
 assert.doesNotMatch(overflow,/news-visual|news-cover|news-art|ichef/);
 assert.equal(overflow.match(/class="news-signal"/g).length,2);
 let ready=false,removed=false;
@@ -44,3 +41,9 @@ loadCovers(box);assert(removed&&!ready);
 removed=false;mock.naturalWidth=320;loadCovers(box);assert(ready&&!removed);
 assert.doesNotMatch(src.slice(src.indexOf("  function draw()")),/append\("text"\)/);
 console.log("PASS Myanmar illustration, image load/failure, one visual per country, compact animated list and symbol-only markers");
+
+const {parseTranslations}=await import("../supabase/functions/beta-news-ru/translate.mjs");
+const input=[{original:"Report 23"},{original:"Report 2"},{original:"Report 3"}];
+assert.deepEqual([...parseTranslations('{"0":"Репортаж 23","1":"Новость 30","2":"<script>Текст 3"}',input)],[[0,"Репортаж 23"]]);
+assert.equal(parseTranslations("not JSON",input).size,0);
+console.log("PASS dynamic conflict ranking, new articles, compact pagination and translation checks");

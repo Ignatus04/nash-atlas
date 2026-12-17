@@ -54,3 +54,30 @@ section.blk .ap-item>span:first-of-type{flex:1;min-width:0;display:flex;flex-dir
 .sw-t::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#dfe5ee;transition:transform .2s ease}
 [aria-checked="true"] .sw-t{background:var(--accent)}
 [aria-checked="true"] .sw-t::after{transform:translateX(18px)}
+
+/* Accordion headers are full-width tap targets. Card typography is unchanged. */
+.places-index{display:grid;gap:9px;min-width:0}
+section.blk.atlas-stack{display:block;min-width:0;margin:0;border:1px solid #30445e;border-radius:17px;background:linear-gradient(112deg,#1d3547,#17263b 82%);overflow:hidden}
+.atlas-stack .stack-switch,#important .feed-switch{display:flex;align-items:center;width:100%;gap:11px;min-height:60px;padding:12px 14px;border:none;cursor:pointer;background:transparent;color:var(--ink);font:750 15px/1.35 var(--body);text-align:left;text-transform:none;letter-spacing:normal}
+.stack-icon{flex:none;color:#73e8ce;display:grid;place-items:center;background:#58d4c319;width:34px;height:34px;border-radius:11px}
+.stack-icon img{width:24px;max-height:21px;border-radius:4px}
+.stack-name{overflow-wrap:anywhere}
+.stack-count{margin-left:auto;font:750 13px/1 var(--body);color:#89efd6;background:#4fdcbc1c;border:1px solid #55daba33;padding:6px 9px;border-radius:30px;font-variant-numeric:tabular-nums}
+.stack-switch>svg,.feed-switch>svg{transition:transform .28s ease;flex:none;color:#a6c1dc}
+.stack-switch[aria-expanded=true]>svg,.feed-switch[aria-expanded=true]>svg{transform:rotate(180deg)}
+.stack-switch:focus-visible,#important .feed-switch:focus-visible{outline-offset:-4px}
+.atlas-stack:has([aria-expanded=true]){border-color:#47726f}
+.atlas-stack .stack-content{padding:0 12px 12px;display:grid;gap:10px}
+.atlas-stack [hidden],.stack-nav [hidden],#important #feed-body[hidden],.rgs .rg-all[hidden]{display:none!important}
+.stack-nav,#important .stack-nav{display:flex;align-items:center;justify-content:center;gap:9px;padding-top:6px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;color:#c6d9eb}
+.stack-nav button,#important .stack-nav button,#important .focus-bar button{display:grid;place-items:center;min-width:40px;height:40px;padding:0 8px;cursor:pointer;border:1px solid #36506b;background:#20354e;color:#a4f5de;border-radius:12px;font:650 20px/1 var(--body)}
+.stack-nav button:disabled,#important .stack-nav button:disabled{opacity:.42;cursor:default}
+.stack-nav [data-close],.stack-content .country-go{margin-left:auto;color:#84e6ce;font:700 13px/1.3 var(--body);cursor:pointer;border:0;background:transparent;padding:5px}
+.stack-content .country-go{margin-left:0;text-align:left}
+input.stack-search{font-size:15px;min-height:44px;background:#101e31;border-color:#354c67;padding-inline:14px;border-radius:13px}
+.stack-switch:hover,#important .feed-switch:hover,.stack-nav button:enabled:hover,#important .focus-bar button:hover{background:#75d8c714}
+@media (prefers-reduced-motion:no-preference){
+ .stack-content:not([hidden]),.stack-content .item,#important #feed-body:not([hidden]),#important .focus-item{animation:stack-open .28s ease-out both}
+ @keyframes stack-open{from{opacity:.6;transform:translateY(-5px)}to{opacity:1;transform:none}}
+}
+@media (prefers-reduced-motion:reduce){.stack-switch>svg{transition:none}}

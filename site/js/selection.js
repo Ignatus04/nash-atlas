@@ -141,8 +141,68 @@ function bindNotes(){
   });
 }
 
-function placesBlock(list,title="Наши места"){
-  return `<section class="blk"><h2>${esc(title)} <span>${list.length||""}</span></h2>${list.length?`<div class="list">${list.slice(0,400).map(placeItem).join("")}</div>`:`<p class="empty">Пока пусто. Добавь место кнопкой «+ Место».</p>`}</section>`;
+// Bind only the visible page. Large maps should not create hundreds of thumbnail observers.
+const placeSets=new Map(),placeViews=new Map();
+let placeSerial=0;
+function placesBlock(list,title="Наши места",group=null){
+  const n=list.length;
+  if(!group&&n<=6)return `<section class="blk"><h2>${esc(title)} <span>${n||""}</span></h2>${n?`<div class="list">${list.map(placeItem).join("")}</div>`:'<p class="empty">Пока пусто. Добавь место кнопкой «+ Место».</p>'}</section>`;
+  const id="places-"+(++placeSerial);
+  const key=JSON.stringify([S.tab,S.sel.type,S.sel.id,S.sel.key,S.sel.k,S.sel.name,title,group?.k,S.plf]);
+  placeSets.set(id,{list,group,key});
+  return `<section class="blk atlas-stack" data-set="${id}">
+    <h2><button class="stack-switch" type="button" aria-controls="${id}" aria-expanded="false">
+      <span class="stack-icon">${group?flagImg(group.k)||ic("pin"):ic("pin",20)}</span>
+      <span class="stack-name">${esc(title)}</span><span class="stack-count">${n}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button></h2>
+    <div class="stack-content" id="${id}" hidden>
+    ${group?.k&&S.cByK.has(group.k)?`<button type="button" class="country-go" data-ck="${esc(group.k)}">Открыть страну на карте ↗</button>`:""}
+    ${n>8?'<input class="txt stack-search" type="search" placeholder="Найти место, город или тег" aria-label="Поиск по местам">':""}
+    <div class="list"></div>
+    <div class="stack-nav">
+      <button type="button" data-prev aria-label="Предыдущие места">←</button>
+      <span role="status"></span>
+      <button type="button" data-next aria-label="Следующие места">→</button>
+      <button type="button" data-close>Свернуть ↑</button>
+    </div></div></section>`;
+}
+function bindPlaceSets(){
+  for(const block of document.querySelectorAll("[data-set]")){
+    const entry=placeSets.get(block.dataset.set);if(!entry)continue;
+    const {list,group,key}=entry;
+    const view=placeViews.get(key)||{open:!group&&S.sel.type!=="home",page:0};
+    const toggle=block.querySelector(".stack-switch"),body=block.querySelector(".stack-content"),search=body.querySelector("input");
+    const rows=body.querySelector(".list"),prev=body.querySelector("[data-prev]"),next=body.querySelector("[data-next]");
+    let ordered;
+    function page(){
+      const q=nz(search?.value||"");
+      ordered??=group?byLoc(list):list;
+      const result=q?ordered.filter(p=>nz([p.name,p.city,p.tags?.join(" "),p.note,S.cByK.get(p.k)?.properties.ru,placeLoc(p).city].join(" ")).includes(q)):ordered;
+      const size=8,n=result.length;
+      view.page=Math.max(0,Math.min(view.page,Math.ceil(n/size)-1));
+      const start=view.page*size;
+      rows.innerHTML=n?result.slice(start,start+size).map(placeItem).join(""):'<p class="empty">Ничего не найдено</p>';
+      body.querySelector('[role="status"]').textContent=n?(start+1)+"–"+Math.min(n,start+size)+" из "+n:"0 мест";
+      prev.hidden=next.hidden=n<=size;
+      prev.disabled=!start;next.disabled=start+size>=n;
+      bindPlaceRows(rows);
+    }
+    function open(value){
+      view.open=value;toggle.setAttribute("aria-expanded",String(value));body.hidden=!value;
+      if(value)page();else rows.replaceChildren();
+    }
+    function remember(){if(placeViews.size>120)placeViews.clear();placeViews.set(key,view)}
+    toggle.onclick=()=>{open(!view.open);remember()};
+    body.querySelector("[data-close]").onclick=()=>{open(false);remember();toggle.focus({preventScroll:true});toggle.scrollIntoView({block:"nearest"})};
+    if(search)search.oninput=()=>{view.page=0;page()};
+    for(const b of [prev,next])b.onclick=()=>{
+      view.page+=b===prev?-1:1;page();remember();
+      toggle.scrollIntoView({block:"start"});rows.querySelector("button")?.focus({preventScroll:true});
+    };
+    open(view.open);
+  }
+  placeSets.clear();
 }
 // where a place is: its city (or the nearest town), and the region
 function placeRegion(p){
@@ -174,8 +234,9 @@ function placeItem(p){
   return `<div class="item"><div class="t"><span class="pl-th" data-th="${esc(p.id)}" aria-hidden="true">${flagImg(p.k)||""}</span><span class="pl-name"><button class="plain" data-place="${esc(p.id)}">${esc(p.name)}</button>${loc?`<span class="pl-loc">${esc(loc)}</span>`:""}</span>${(p.status==="want"||p.status==="been")&&S.db&&S.canWrite?`<button class="badge bsw" data-been="${esc(p.id)}" style="--c:${pinOf(p.status).c}" aria-pressed="${p.status==="been"}" title="${p.status==="been"?"Вернуть в «Хотим»":"Нажмите, когда побываете"}">${p.status==="been"?"✓ Были":"Хотим"}${p.status==="want"&&fansOf(p).length>1?` · ${fansOf(p).length}`:""}</button>`:p.status?`<span class="badge" style="--c:${pinOf(p.status).c}">${esc(pinOf(p.status).label)}</span>`:""}</div>
   ${p.tags?.length||p.note?`<div class="meta">${esc([p.tags?.join(", "),p.note?.slice(0,90)].filter(Boolean).join(" · "))}</div>`:""}</div>`;
 }
-function bindPlaceLinks(){document.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>select({type:"place",id:b.dataset.place},true));bindThumbs();
-  document.querySelectorAll("[data-been]").forEach(b=>b.onclick=()=>{const p=S.places.get(b.dataset.been);if(!p)return;const st=p.status==="been"?"want":"been";
+function bindPlaceLinks(){bindPlaceRows(document);bindPlaceSets();bindLongGroups()}
+function bindPlaceRows(root){root.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>select({type:"place",id:b.dataset.place},true));bindThumbs(root);
+  root.querySelectorAll("[data-been]").forEach(b=>b.onclick=()=>{const p=S.places.get(b.dataset.been);if(!p)return;const st=p.status==="been"?"want":"been";
     setPlaceStatus(p,st);b.setAttribute("aria-pressed",st==="been");b.style.setProperty("--c",pinOf(st).c);b.textContent=st==="been"?"✓ Были":"Хотим";b.title=st==="been"?"Вернуть в «Хотим»":"Нажмите, когда побываете";
     b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop");if(st==="been")status(`«${p.name}» — отмечено, что вы тут были`,2200)})}
 // change a place's mark from a list (the place card saves through its own form)
@@ -192,3 +253,25 @@ function factsBlock(k){
   return `<section class="blk"><h2>Коротко</h2><div class="facts">${f.map(([a,b])=>`<div class="fact"><span>${a}</span><b>${esc(b)}</b></div>`).join("")}</div></section>`;
 }
 
+
+// Keep full-size city and country buttons. Existing click handlers stay on the nodes.
+function bindLongGroups(){
+  for(const list of document.querySelectorAll("#pbody .blk>.chips,#pbody .safe-z")){
+    if(list.dataset.paged||list.children.length<=12||!list.querySelector("[data-k],[data-city],[data-reg],[data-list]"))continue;
+    list.dataset.paged="1";
+    const nodes=[...list.children],nav=document.createElement("div");
+    nav.className="stack-nav";
+    const size=list.matches(".safe-z")?6:12;
+    nav.innerHTML='<button data-prev aria-label="Назад">←</button><span role="status"></span><button data-next aria-label="Дальше">→</button>';
+    list.after(nav);
+    const [prev,next]=nav.querySelectorAll("button");
+    function page(start){
+      list.replaceChildren(...nodes.slice(start,start+size));
+      prev.disabled=start===0;next.disabled=start+size>=nodes.length;
+      nav.querySelector("span").textContent=(start+1)+"–"+Math.min(start+size,nodes.length)+" из "+nodes.length;
+      prev.onclick=()=>page(start-size);next.onclick=()=>page(start+size);
+    }
+    // Allow the caller to bind navigation before removing the hidden pages.
+    queueMicrotask(()=>{if(list.isConnected)page(0)});
+  }
+}

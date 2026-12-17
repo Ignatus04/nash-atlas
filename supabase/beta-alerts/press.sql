@@ -40,8 +40,17 @@ create or replace function atlas_alerts.install_world() returns void language sq
  on conflict(label) do nothing;
 $$;
 revoke all on function atlas_alerts.install_world() from public,anon,authenticated;
+-- Never expose translator credentials or pending input to the browser.
+create table if not exists atlas_alerts.press_ru(
+ fingerprint text primary key, headline text check(length(headline) between 6 and 430),
+ checked timestamptz not null default now(), attempts int not null default 0
+);
+revoke all on atlas_alerts.press_ru from public,anon,authenticated;
+alter table atlas_alerts.press_ru enable row level security;
+drop policy if exists internal_ru on atlas_alerts.press_ru;
+create policy internal_ru on atlas_alerts.press_ru for all to postgres using(true) with check(true);
 create or replace function atlas_alerts.scan_press(feed text) returns void language plpgsql security invoker set search_path=pg_catalog,atlas_alerts as $$
-declare f press_feeds; body text; code int; entry text; title text; link text; photo text; host text; published timestamptz; kind text; countries text[]; norm text; hits jsonb:='[]'; seen text[]:='{}'; t timestamptz:=clock_timestamp();
+declare f press_feeds; body text; code int; entry text; original text; title text; link text; photo text; host text; published timestamptz; kind text; countries text[]; norm text; hits jsonb:='[]'; seen text[]:='{}'; t timestamptz:=clock_timestamp();
 begin
  select * into strict f from press_feeds where id=feed;
  perform set_config('http.curlopt_timeout_ms','9000',true);
@@ -66,7 +75,11 @@ begin
    begin published:=substring(entry from '<pubDate>([^<]+)')::timestamptz; exception when others then continue;end;
    if published is null or published not between t-interval '30 days' and t then continue; end if;
    if not(host=any(seen)) then seen:=array_append(seen,host);end if;
-   title:=lower(split_part(replace(replace(substring(entry from '<title>(.*?)</title>'),'<![CDATA[',''),']]>',''),' - ',1));
+   original:=replace(replace(substring(entry from '<title>(.*?)</title>'),'<![CDATA[',''),']]>','');
+   if f.edition is null then original:=regexp_replace(original,' - [^-]+$','');end if;
+   original:=trim(regexp_replace(replace(replace(replace(replace(replace(original,'&amp;','&'),'&quot;','"'),'&#39;',chr(39)),'&apos;',chr(39)),'&#x27;',chr(39)),'[[:space:]]+',' ','g'));
+   if length(original) not between 6 and 360 or original ~ '[<>]' then continue;end if;
+   title:=lower(original);
    if title is null or title ~ '(anniversary|years ago|last year|memorial|recalls|history of|simulation|exercise|drill|denies|false alarm|death anniversary|death toll since|last month|decades ago|historic quake|mock attack|video game|ceasefire talks|threatens|could |may |might |warning lifted|cancelled|court|trial|sentenced|arrested|movie|film|football|soccer|годовщин|учения|опроверг|отменил|фильм|años atrás|aniversario|\?)' then continue;end if;
    kind:=case
    when title ~ '(major flooding|flash floods? (sweep|hit|strand)|devastating floods|catastrophic flood|затопило.{1,24}(домов|сёл)|inundaciones graves|inondations dévastatrices)' then 'FLOOD'
@@ -96,13 +109,13 @@ begin
    end if;
    if feed like 'c%' and countries is distinct from array[substr(feed,2)] then continue;end if;
    if coalesce(cardinality(countries),0)<>1 then continue;end if;
-   hits:=hits||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('photo',photo,'id',countries[1],'kind',kind,'at',published,'host',host,'url',link,'fingerprint',md5(regexp_replace(title,'[^[:alnum:]]','','g')))));
+   hits:=hits||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('original',original,'photo',photo,'id',countries[1],'kind',kind,'at',published,'host',host,'url',link,'fingerprint',md5(regexp_replace(title,'[^[:alnum:]]','','g')))));
  end loop;
  -- Preserve earlier reports when RSS rolls over. Keep the latest version per URL.
  select coalesce(jsonb_agg(a),'[]'::jsonb) into hits from (
   select distinct on (a->>'url') a from jsonb_array_elements(hits||coalesce((select items from press_state where id=feed),'[]')) a
   where (a->>'at')::timestamptz between t-interval '30 days' and t
-  order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc
+  order by a->>'url',(a ? 'original') desc,(a ? 'photo') desc,(a->>'at')::timestamptz desc
  ) retained;
  insert into press_state values(feed,t,t,seen,hits) on conflict(id) do update set checked=t,success=t,seen=excluded.seen,items=hits;
 exception when others then
@@ -110,13 +123,16 @@ exception when others then
 end $$;
 create or replace function atlas_alerts.publish_press() returns void language sql security invoker set search_path=pg_catalog,atlas_alerts as $$
  with live as (select s.* from press_state s join press_feeds using(id) where success>now()-interval '16 hours'),
- raw_reports as (select distinct on(a->>'url') a from press_state join press_feeds using(id) cross join lateral jsonb_array_elements(items) a where (a->>'at')::timestamptz between now()-interval '30 days' and now() order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc),
+ raw_reports as (select distinct on(a->>'url') a from press_state join press_feeds using(id) cross join lateral jsonb_array_elements(items) a where (a->>'at')::timestamptz between now()-interval '30 days' and now() order by a->>'url',(a ? 'original') desc,(a ? 'photo') desc,(a->>'at')::timestamptz desc),
  enriched as (
    select case when c.photo is not null then a||jsonb_build_object('photo',c.photo,'url',c.article) else a end a
    from raw_reports left join press_covers c on c.url=a->>'url' and not a?'photo'
  ),
- reports as (select distinct on(a->>'url') a from enriched order by a->>'url',(a ? 'photo') desc,(a->>'at')::timestamptz desc),
- merged as (select a->>'id' iso,a->>'kind' topic,max((a->>'at')::timestamptz) dt,jsonb_agg(a order by (a->>'at')::timestamptz desc) links from reports group by 1,2)
+ reports as (select distinct on(a->>'url') a from enriched order by a->>'url',(a ? 'original') desc,(a ? 'photo') desc,(a->>'at')::timestamptz desc),
+ merged as (select a->>'id' iso,a->>'kind' topic,max((a->>'at')::timestamptz) dt,jsonb_agg(
+    case when tr.headline is not null then a||jsonb_build_object('ru',tr.headline) else a end
+    order by (a->>'at')::timestamptz desc,a->>'url') links
+  from reports left join press_ru tr on tr.fingerprint=a->>'fingerprint' group by 1,2)
  insert into public.beta_alerts(source,checked,refreshed,failed,items)
  select 'media',clock_timestamp(),(select max(success) from live),not exists(select from live),
  jsonb_build_array(jsonb_build_object('kind','COVERAGE','feeds',(select count(*) from live where id ~ '^[fr]'),'total',(select count(*) from press_feeds where id ~ '^[fr]'),'outlets',(select count(distinct domain) from live,unnest(seen) domain),

@@ -119,7 +119,7 @@ function renderList(L,pts){
   $("#pbody").innerHTML=`${crumbs([{t:"Весь мир",go:{type:"home"}},{t:"Список «"+L.name+"»"}])}
     <div class="p-head"><div class="flag">${S.meta[L.k]?.flag||""}</div><div class="grow"><h1>${esc(L.name)}</h1><p>${pts.length} ${ruPlural(pts.length,"место","места","мест")} из Google Карт · ${Object.entries(by).map(([k,n])=>pinOf(k).label.toLowerCase()+": "+n).join(", ")}</p></div></div>
     <section class="blk"><div class="row2"><button class="btn small" data-go='${esc(JSON.stringify({type:"country",k:L.k}))}'>Карточка страны</button></div></section>
-    <section class="blk"><h2>Места</h2><div class="list">${byLoc(pts).map(placeItem).join("")}</div></section>`;
+    ${placesBlock(byLoc(pts),"Места")}`;
   bindCrumbs();bindPlaceLinks();
 }
 

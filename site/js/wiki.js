@@ -53,8 +53,8 @@ function wikiSoon(p){return new Promise(res=>{wikiQ.push([p,res]);wikiPump()})}
 function wikiPump(){while(wikiRun<3&&wikiQ.length){const [p,res]=wikiQ.shift();wikiRun++;ensureWiki(p).catch(()=>{}).finally(()=>{wikiRun--;res();wikiPump()})}}
 /* one small photo per place in the lists, loaded when the row scrolls into view */
 let thumbIO=null;
-function bindThumbs(){
-  const els=document.querySelectorAll(".pl-th[data-th]:not([data-b])"); if(!els.length) return;
+function bindThumbs(root=document){
+  const els=root.querySelectorAll(".pl-th[data-th]:not([data-b])"); if(!els.length) return;
   if(!thumbIO&&"IntersectionObserver" in window) thumbIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){thumbIO.unobserve(e.target);loadThumb(e.target)}}),{rootMargin:"300px 0px"});
   els.forEach(el=>{el.dataset.b="1";const u=S.media?.[el.dataset.th]?.ph?.[0];if(u)fadeImg(el,wthumb(u,250),u);else if(thumbIO)thumbIO.observe(el);else loadThumb(el)});
 }
@@ -161,7 +161,17 @@ function regionNavHTML(k,regs){
 function bindRegionNav(){
   const box=document.querySelector(".rgs"); if(!box) return;
   const list=box.querySelector(".rg-list"), all=box.querySelector(".rg-all"), q=box.querySelector(".rg-q");
-  if(all) all.onclick=()=>{list.classList.remove("short");all.remove()};
-  if(q) q.oninput=()=>{const v=nz(q.value);list.classList.toggle("short",!v&&!!box.querySelector(".rg-all"));list.querySelectorAll(".rg").forEach(r=>r.hidden=!!v&&!r.dataset.q.includes(v))};
+  let expanded=false;
+  if(all){
+    const label=all.textContent;
+    all.setAttribute("aria-expanded","false");
+    all.onclick=()=>{
+      expanded=!expanded;list.classList.toggle("short",!expanded);
+      all.textContent=expanded?"Свернуть регионы ↑":label;
+      all.setAttribute("aria-expanded",String(expanded));
+      if(!expanded)box.scrollIntoView({block:"nearest"});
+    };
+  }
+  if(q) q.oninput=()=>{const v=nz(q.value);if(all)all.hidden=!!v;list.classList.toggle("short",!v&&!expanded&&!!all);list.querySelectorAll(".rg").forEach(r=>r.hidden=!!v&&!r.dataset.q.includes(v))};
 }
 
