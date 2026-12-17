@@ -94,4 +94,5 @@ function placeOverlay(){ if(!S.area) return;
     gPins.selectAll("g.ch").attr("transform",d=>`translate(${sx(d.cx)+(d.dx||0)},${T.applyY(d.cy)+(d.dy||0)})`);
     gWarn.selectAll("g.warn").attr("transform",d=>`translate(${sx(d.px)},${T.applyY(d.py)})`);
     gWarn.selectAll("g.found").attr("transform",d=>`translate(${sx(d.px)},${T.applyY(d.py)})`);
+    if(!ovPending)importantFeed.draw();
 }

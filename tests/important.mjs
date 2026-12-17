@@ -77,3 +77,26 @@ assert(!marks.some(x=>x.mediaOnly));
 assert(marks.some(x=>x.archive&&x.id==="BY"));assert(marks.some(x=>x.archive&&x.id==="123"));
 periods[0].onclick();second.draw();assert(!marks.some(x=>x.archive));
 console.log("PASS 30-day cutoff, time-separated stories, period controls, publisher covers, separate unconfirmed press, archive markers");
+
+// Same dense group as the eastern Mediterranean example, including a chip leader.
+const src=fs.readFileSync("site/js/important.js","utf8");
+const {placeAlert,needsUpdate}=vm.runInContext('(()=>{'+src.replace('return {bind,draw,normalize};','return {placeAlert,needsUpdate:(data,t,now)=>{rows=data;last=t;return needsUpdate(now)}};')+';return importantFeed})()',ctx);
+const boxes=[[58,134,174,196],[88,81,144,137],[67,237,183,299],[216,182,330,244]];
+for(let i=0;i<20;i++)boxes.push([132+i*7,134+i*4,142+i*7,144+i*4]);
+for(const [x,y] of [[118,165],[161,110],[118,165]]){
+  const before=boxes.slice(),p=placeAlert(x,y,boxes,344,400);
+  assert(p);assert.equal(p.anchorX,x);assert.equal(p.anchorY,y);
+  assert(before.every(([l,t,r,b])=>p.x+18<l||p.x-18>r||p.y+18<t||p.y-18>b));
+}
+assert.equal(placeAlert(70,50,[[0,0,344,400]],344,400),undefined);
+assert.equal(placeAlert(-5,150,[],344,400),undefined);
+const midday=Date.UTC(2026,11,17,12),at=m=>midday+m*60000;
+const ready=['gdacs','usgs','media'].map(source=>({source,refreshed:new Date(at(source==='media'?-10:0)).toISOString()}));
+assert(needsUpdate(ready,at(-1),at(2)));
+assert(!needsUpdate(ready,at(2),at(12)));
+ready[0].failed=true;
+assert(!needsUpdate(ready,at(2),at(10)));
+for(const [from,to] of [[2,12],[12,32],[32,57]])assert(needsUpdate(ready,at(from),at(to)));
+ready[0].failed=false;ready[0].refreshed=new Date(at(-720)).toISOString();
+assert(needsUpdate(ready,at(2),at(12)));
+console.log("PASS dense map, preserved anchors, occlusion, incomplete cycle and source retries");

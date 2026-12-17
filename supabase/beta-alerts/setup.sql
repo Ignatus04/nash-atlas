@@ -19,7 +19,8 @@ begin
  if src not in ('gdacs','usgs') then raise exception 'unknown source';end if;
  if not pg_try_advisory_xact_lock(hashtext('atlas_alerts.'||src)) then return;end if;
  begin
- perform set_config('http.curlopt_timeout_ms','16000',true);
+ -- Set the option on pgsql-http itself. The cron connection is per run.
+ perform atlas_alerts.http_set_curlopt('CURLOPT_TIMEOUT_MS','18000');
  uri:=case src when 'gdacs' then 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromdate='||(current_date-30)||'&todate='||current_date||'&alertlevel=Red%3BOrange'
  else 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.geojson' end;
  select status,content::jsonb into code,payload from atlas_alerts.http_get(uri);
@@ -41,9 +42,18 @@ begin
     from candidates where lvl in ('red','orange') and dt between t-interval '30 days' and t and (coords->>0)::float between -180 and 180 and (coords->>1)::float between -90 and 90;
  insert into public.beta_alerts values(src,t,t,gen,coalesce(result,'[]'::jsonb),false) on conflict(source) do update set checked=t,refreshed=t,generated=gen,items=excluded.items,failed=false;
  exception when others then
-   raise warning 'alert source % failed (%)',src,sqlstate;
+   raise warning 'alert source % failed (%, HTTP %, % ms)',src,sqlstate,code,round(extract(epoch from clock_timestamp()-t)*1000);
    insert into public.beta_alerts(source,checked,failed) values(src,t,true) on conflict(source) do update set checked=t,failed=true;
  end;
 end $$;
 revoke all on function atlas_alerts.refresh_feed(text) from public,anon,authenticated;
 select cron.schedule('atlas-beta-important','0 0,12 * * *',$job$select atlas_alerts.refresh_feed(src) from unnest(array['gdacs','usgs']) src$job$);
+-- Catch failed sources and missed runs without refetching healthy sources.
+select cron.schedule('atlas-beta-important-retry','10,30,55 0,12 * * *',$job$
+ select atlas_alerts.refresh_feed(src)
+ from unnest(array['gdacs','usgs']) src
+ where not exists (
+   select 1 from public.beta_alerts b where b.source=src and not b.failed
+   and b.refreshed>=date_bin(interval '12 hours',now(),timestamptz '2026-01-01 00:00+00')
+ )
+$job$);

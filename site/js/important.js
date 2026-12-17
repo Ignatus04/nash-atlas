@@ -64,6 +64,19 @@ const importantFeed=(()=>{
   }
   let rows=[],events=[],focus="",busy=false,started=false,offline=false,last=0;
   const date=t=>new Date(t).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const feeds={media:"СМИ",gdacs:"Природные бедствия · GDACS",usgs:"Землетрясения · USGS"};
+  const cycle=12*hour,minute=60000;
+  function needsUpdate(now){
+    const start=Math.floor((now-2*minute)/cycle)*cycle;
+    if(last<start+2*minute)return true;
+    if(offline)return now-last>=5*minute;
+    // Let each server attempt finish before checking again in an open tab.
+    return Object.keys(feeds).some(key=>{
+      const row=rows.find(r=>r.source===key);
+      if(!row?.failed&&Date.parse(row?.refreshed)>=start-(key==="media"?10*minute:0))return false;
+      return [12,32,57].some(m=>last<start+m*minute&&now>=start+m*minute)||now-last>=hour;
+    });
+  }
   function normalize(data,now,history=false,includePress=false){
     const span=history?month:recent;
     const out=[];
@@ -260,7 +273,11 @@ const importantFeed=(()=>{
       const r=rows.find(a=>a.source===k);
       return !r||r.failed||!(Date.parse(r.refreshed)>now-14*hour)||(r.generated&&Date.parse(r.generated)<now-24*hour);
     });
-    if(!coverage||media.failed||now-Date.parse(media.refreshed)>14*hour||coverage.feeds<coverage.total)stale.push("часть СМИ");
+    if(!coverage||media.failed||!(Date.parse(media.refreshed)>now-14*hour)||coverage.feeds<coverage.total)stale.push("media");
+    const times=Object.entries(feeds).map(([key,label])=>{
+      const t=Date.parse(rows.find(r=>r.source===key)?.refreshed);
+      return `<div>${label} — ${Number.isFinite(t)?date(t):"нет данных"}</div>`;
+    }).join("");
     const checked=Date.parse(media?.refreshed);
     const iso=box.dataset?.iso;
     const local=iso?allEvents.filter(x=>codeOf(x)===iso):allEvents;
@@ -291,12 +308,13 @@ const importantFeed=(()=>{
       ${moreCards(groups,g=>card(g,!!iso,true),open)}
       ${extra.length?`<h3>Ещё в СМИ</h3><p class="history-note">Этим сообщениям пока не хватает подтверждения для предупреждения на карте.</p>${extra.map(renderCard).join("")}`:""}
       ${!list.length&&(!iso||local.length)?`<p>${busy&&!rows.length?"Проверяем сводку…":offline||!rows.length?"Не удалось получить сводку.":local.length?"За 72 часа новых сообщений нет. Посмотрите сводку за 30 дней.":"По фильтру ничего не найдено. Это не гарантирует безопасность."}</p>`:""}
-      ${offline?'<small class="pending">Нет связи с лентой.</small>':stale.length&&rows.length?`<small class="pending">Нет свежих данных · ${stale.map(k=>sources[k]||k).join(", ")}</small>`:""}
+      ${offline?'<small class="pending">Нет связи с лентой.</small>':rows.length?stale.map(k=>`<small class="pending">${k==="media"?"СМИ · неполная сводка":feeds[k]+" · обновление задерживается"}</small>`).join(""):""}
       ${!iso&&progress?`<small class="coverage">Получены ответы на запросы по странам и территориям · ${scanned} из ${total}</small>`:""}
-      <details><summary>Откуда это</summary>
+      <details ${box.querySelector("details")?.open?"open":""}><summary>Откуда это</summary>
+      <div class="feed-times"><strong>Последнее успешное обновление</strong>${times}Время местное. Проверяем каждые 12 часов.</div>
       <p>Счётчик показывает, по скольким странам и территориям удалось получить ленты. Поиск ограничен доступными СМИ и заголовками. Отсутствие сообщений не означает, что угроз нет.</p>
       <p>СМИ обновляются каждые 12 часов. Для отметки на карте за период до 72 часов о теме должны сообщить два разных издания, включая хотя бы одно из страны события, соседней страны или того же субрегиона. Первыми показаны ближайшие источники. Совпадение темы в заголовках не доказывает, что речь об одном происшествии.</p>
-      <p>Природные угрозы поступают от GDACS и Геологической службы США. Ромб отмечает сводку по стране, треугольник показывает точку события. Серые метки относятся к обзору за месяц. Фото ведут на страницы изданий. Рисунки с пометкой «Иллюстрация» не изображают само событие.</p>
+      <p>Природные угрозы поступают от GDACS и Геологической службы США. Ромб отмечает сводку по стране, треугольник — отдельное событие. Если рядом с точкой тесно, пунктир ведёт от значка к её расположению. Приблизьте карту, чтобы увидеть больше меток. Серые метки относятся к обзору за месяц. Фото ведут на страницы изданий. Рисунки с пометкой «Иллюстрация» не изображают само событие.</p>
       <p>Список конфликтов неполный. Его обновляют вручную, дата обзора — ${reviewedDate}. Сводка может запаздывать. Следуйте местным экстренным оповещениям.</p></details>`;
     loadCovers(box);
     const toggle=box.querySelector(".news-more");
@@ -328,9 +346,9 @@ const importantFeed=(()=>{
       started=true;
       read();
       const check=()=>{
-        const now=Date.now(),cycle=12*hour;
+        const now=Date.now();
         document.querySelectorAll("#important [data-stamp]").forEach(el=>{el.textContent=ago(Number(el.dataset.stamp))});
-        if(Math.floor((now-120000)/cycle)>Math.floor((last-120000)/cycle)||(offline&&now-last>hour))read();
+        if(needsUpdate(now))read();
         else {
           const next=normalize(rows,now,true,true);
           const signature=a=>a.map(x=>[x.key,x.when,x.archive,x.mediaOnly,x.links?.length].join("/")).join(",");
@@ -342,38 +360,100 @@ const importantFeed=(()=>{
     }
     paintItems();
   }
+  // Only measure at rest. Read all bounds before writing any SVG attributes.
+  function obstacles(){
+    const svg=document.getElementById("ov");
+    if(!svg||cityTrip)return [];
+    const frame=svg.getBoundingClientRect(),boxes=[];
+    if(!frame.width||!frame.height)return boxes;
+    const kx=W/frame.width,ky=H/frame.height;
+    const wrap=svg.parentNode;
+    for(const n of wrap.querySelectorAll("#ov .ch-bg,#ov .ch-tail,#ov .pn,#ov .cl,#ov .cty,#ov .warn,#ov .found,.topbar>*,.zoomctl,.legend,.attrib,.map-disclaimer")){
+      const r=n.getBoundingClientRect();
+      if(r.width&&r.height)boxes.push([(r.left-frame.left)*kx-3,(r.top-frame.top)*ky-3,(r.right-frame.left)*kx+3,(r.bottom-frame.top)*ky+3]);
+    }
+    // Reserve the thin leader itself rather than the whole diagonal rectangle.
+    gPins.selectAll("g.ch").each(d=>{
+      if(!d.dx&&!d.dy)return;
+      const x=sx(d.cx),y=T.applyY(d.cy),n=Math.ceil(Math.hypot(d.dx,d.dy)/7);
+      for(let i=0;i<=n;i++){
+        const a=x+d.dx*i/n,b=y+d.dy*i/n;
+        boxes.push([a-5,b-5,a+5,b+5]);
+      }
+    });
+    return boxes;
+  }
+  const offsets=[[0,0]];
+  for(let r=24;r<=88;r+=8){
+    const count=r;
+    for(let i=0;i<count;i++){
+      const a=i*2*Math.PI/count-Math.PI/2;
+      offsets.push([Math.round(r*Math.cos(a)),Math.round(r*Math.sin(a))]);
+    }
+  }
+  function placeAlert(x,y,boxes,w,h){
+    if(!Number.isFinite(x+y)||x<0||y<0||x>w||y>h)return;
+    const near=boxes.filter(([l,t,r,b])=>l<x+108&&r>x-108&&t<y+108&&b>y-108);
+    for(const [dx,dy] of offsets){
+      const a=x+dx,b=y+dy;
+      if(a<19||b<19||a>w-19||b>h-19)continue;
+      if(near.some(([l,t,r,u])=>a+18>=l&&a-18<=r&&b+18>=t&&b-18<=u))continue;
+      boxes.push([a-18,b-18,a+18,b+18]);
+      return {x:a,y:b,anchorX:x,anchorY:y,shifted:!!(dx||dy)};
+    }
+  }
+  const symbols={
+    conflict:"M-5 4H5M-3.5 2V0A3.5 3.5 0 0 1 3.5 0V2ZM0 -6V-5M-5 -4L-4.3 -3.2M5 -4L4.3 -3.2",
+    fire:"M0 -6C1 -2 -5 -1 -4 2A4.2 4.2 0 0 0 4 2Q5 0 3 -2L2 0Q3 -4 0 -6ZM0 2V4",
+    flood:"M-5 -1Q-3 -3 -1 -1T3 -1L5 -2M-5 3Q-3 1 -1 3T3 3L5 2",
+    storm:"M1 -6L-4 1H0L-1 6L4 -1H0Z",
+    cyclone:"M-2 5Q6 3 4 -1C2 -5 -3 -3 -2 1S5 3 4 -1M2 -5Q-6 -3 -4 1L-3 2",
+    quake:"M-6 0H-3L-1 -5L1 5L3 0H6",
+    volcano:"M-6 4L-2 -2H2L6 4ZM0 -4V-6M-4 -5L-3 -4M4 -5L3 -4",
+    health:"M-4.5 0H4.5M0 -4.5V4.5",
+    exit:"M-2 -5H-5V5H-2M-2 0H5M2 -3L5 0L2 3",
+    alert:"M0 -4V1M0 4V4.1"
+  };
+  const themes={STRIKE:"conflict",ATTACK:"conflict",EVAC:"exit",HEALTH:"health",EQ:"quake",QUAKE:"quake",WF:"fire",FIRE:"fire",VO:"volcano",TC:"cyclone",STORM:"storm",FL:"flood",TS:"flood",FLOOD:"flood"};
   function draw(){
     if(!started)return;
-    const points=cityTrip?[]:events.filter(x=>!x.country);
-    const represented=new Set(),occupied=[];
-    const persistent=Object.entries(conflicts).filter(([id])=>S.cByK.has(id)).map(([id,[location,title]])=>({country:true,id,key:"conflict"+id,location,title,high:true}));
-    if(!cityTrip)for(const x of [...persistent,...events]){
-      if(!x.country||x.mediaOnly||represented.has(x.id))continue;
-      const ll=S.meta[x.id]?.ll;
+    const points=[],represented=new Set(),boxes=obstacles();
+    const width=typeof W==="number"?W:Infinity,height=typeof H==="number"?H:Infinity;
+    const persistent=Object.entries(conflicts).filter(([id])=>S.cByK.has(id)).map(([id,[location,title]])=>({country:true,id,key:"conflict"+id,location,title,kind:"STRIKE",high:true}));
+    if(!cityTrip)for(const x of [...events.filter(e=>!e.country),...persistent,...events.filter(e=>e.country)]){
+      if(x.mediaOnly||(x.country&&represented.has(x.id)))continue;
+      const ll=x.country?S.meta[x.id]?.ll:[x.lat,x.lng];
       if(!ll)continue;
-      const q=proj([ll[1],ll[0]]),px=sx(q[0]),py=T.applyY(q[1]);
-      if(occupied.some(([a,b])=>Math.hypot(a-px,b-py)<31))continue;
-      occupied.push([px,py]);
-      represented.add(x.id);
-      points.push({...x,lat:ll[0],lng:ll[1]});
+      const q=proj([ll[1],ll[0]]);
+      if(!q)continue;
+      const spot=placeAlert(sx(q[0]),T.applyY(q[1]),boxes,width,height);
+      if(!spot)continue;
+      if(x.country)represented.add(x.id);
+      points.push({...x,...spot,lat:ll[0],lng:ll[1]});
     }
+    overlay.selectAll("g.alert-links").data([0]).join("g").attr("class","alert-links").lower()
+      .selectAll("path").data(points.filter(x=>x.shifted),x=>x.key).join("path")
+      .attr("d",x=>"M"+x.anchorX+","+x.anchorY+"L"+x.x+","+x.y);
     overlay.selectAll("g.critical-mark").data(points,x=>x.key).join(enter=>{
       const g=enter.append("g").attr("class","critical-mark").attr("role","button").attr("tabindex",0);
-      g.append("circle").attr("class","hit").attr("r",15);
-      g.append("circle").attr("class","echo").attr("aria-hidden","true").attr("r",9);
-      g.append("path").attr("class","core");
-      g.append("path").attr("class","symbol").attr("d","M0 -3.8V.7 M0 4v.1");
       g.append("title");
+      g.append("circle").attr("class","hit").attr("r",16);
+      g.append("circle").attr("class","echo").attr("aria-hidden","true").attr("r",11);
+      g.append("path").attr("class","rim");
+      g.append("path").attr("class","core");
+      g.append("g").attr("class","glyph").append("path").attr("class","symbol");
       return g;
     }).each(function(x){
-      const p=proj([x.lng,x.lat]),g=d3.select(this),label=(x.archive?"За 30 дней · ":"")+(x.title||names[x.kind])+" · "+x.location;
-      g.classed("past",!!x.archive).attr("transform",`translate(${sx(p[0])},${T.applyY(p[1])})`).attr("aria-label",label);
+      const g=d3.select(this),label=(x.archive?"За 30 дней · ":"")+(x.title||names[x.kind])+" · "+x.location;
+      g.classed("past",!!x.archive).attr("transform","translate("+x.x+","+x.y+")").attr("aria-label",label);
       g.select("title").text(label);
-      g.classed("urgent",!!x.high).classed("selected",focus===x.key);
-      g.select(".core").attr("d",x.country
-        ?"M-2-9Q0-11 2-9L9-2Q11 0 9 2L2 9Q0 11-2 9L-9 2Q-11 0-9-2Z"
-        :"M-2-8Q0-11.5 2-8L10 6Q11 8.5 8 8.5H-8Q-11 8.5-10 6Z");
-    }).on("click",(e,x)=>{e.stopPropagation();show(x)}).on("keydown",(e,x)=>{if(["Enter"," "].includes(e.key)){e.preventDefault();show(x)}});
+      g.attr("data-theme",themes[x.kind]||"alert").classed("urgent",!!x.high).classed("selected",focus===x.key);
+      g.selectAll(".rim,.core").attr("d",x.country
+        ?"M-3-11Q0-14 3-11L11-3Q14 0 11 3L3 11Q0 14-3 11L-11 3Q-14 0-11-3Z"
+        :"M-3-10Q0-15 3-10L12 5Q15 10 9 10H-9Q-15 10-12 5Z");
+      g.select(".glyph").attr("transform",x.country?null:"translate(0,2) scale(.93)");
+      g.select(".symbol").attr("d",symbols[themes[x.kind]]||symbols.alert);
+    }).on("click",(e,x)=>{if(!S.pickCb){e.stopPropagation();show(x)}}).on("keydown",(e,x)=>{if(!S.pickCb&&["Enter"," "].includes(e.key)){e.preventDefault();show(x)}});
   }
   return {bind,draw,normalize};
 })();

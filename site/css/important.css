@@ -45,14 +45,40 @@
 #important .news-more[aria-expanded=true]+.news-overflow .compact:nth-child(even) .trace{animation-delay:.24s}
 #important article.compact:is(:hover,:focus-within) .news-signal path:first-child{opacity:1}
 @keyframes news-trace{to{stroke-dashoffset:-76}}
-#ov .critical-mark{cursor:pointer;pointer-events:auto;color:#ffca44;outline:none}
-#ov .critical-mark.urgent{color:#ff5464}
-#ov .critical-mark.past{color:#8599b0}
+#important .feed-times{margin:10px 0;padding:10px 12px;border-left:2px solid #67ddc2;background:#20354c;border-radius:4px 10px 10px 4px;line-height:1.55}
+#important .feed-times strong{display:block;color:#f5f9ff}
+#ov .alert-links path{pointer-events:none;stroke:#0b1932;stroke-width:1.65;stroke-dasharray:3 3;stroke-linecap:round;filter:drop-shadow(0 1px 0 #fff)}
+#ov .critical-mark{cursor:pointer;pointer-events:auto;color:#ffdf36;outline:none}
+#ov .critical-mark[data-theme=conflict]{color:#ff405a}
+#ov .critical-mark:is([data-theme=flood],[data-theme=cyclone]){color:#42e8ff}
+#ov .critical-mark:is([data-theme=fire],[data-theme=volcano]){color:#ff8834}
+#ov .critical-mark[data-theme=health]{color:#59ffc0}
+#ov .critical-mark[data-theme=exit]{color:#ffab4a}
+#ov .critical-mark.past{color:#b6c4d6}
 #ov .critical-mark .hit{fill:transparent;stroke:none;pointer-events:all}
-#ov .critical-mark .core{fill:currentColor;stroke:#fff7e6;stroke-width:1.4;filter:drop-shadow(0 1px 2px #071427bb);transition:transform .2s ease}
-#ov .critical-mark .symbol{fill:none;stroke:#111e33;stroke-width:2.55;stroke-linecap:round;pointer-events:none}
-#ov .critical-mark:is(:hover,:focus-visible,.selected) .core{transform:scale(1.13);stroke-width:2.2}
-#ov .critical-mark:focus-visible .hit{stroke:#fff;stroke-width:2}
+#ov .critical-mark .rim{fill:#091225;stroke:#091225;stroke-width:5.5}
+#ov .critical-mark .core{fill:currentColor;stroke:white;stroke-width:2}
+#ov .critical-mark .symbol{fill:none;stroke:#08132b;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center}
+#ov .critical-mark[data-theme=health] .symbol{stroke-width:3.6}
+#ov .critical-mark[data-theme=conflict] .symbol{stroke-width:1.75}
+#ov .critical-mark:is(:hover,:focus-visible,.selected) .rim{stroke-width:7}
+#ov .critical-mark:is(:hover,:focus-visible,.selected) .hit{stroke:#fff;stroke-width:2}
+@media (prefers-reduced-motion:no-preference){
+ #ov .critical-mark:not(.past) .symbol{animation:var(--signal,alert-beacon) 2.8s ease-in-out infinite}
+ #ov .critical-mark:is([data-theme=fire],[data-theme=volcano]){--signal:alert-flame}
+ #ov .critical-mark[data-theme=flood]{--signal:alert-swell}
+ #ov .critical-mark[data-theme=cyclone]{--signal:alert-spin}
+ #ov .critical-mark[data-theme=quake]{--signal:alert-quake}
+ #ov .critical-mark[data-theme=exit]{--signal:alert-exit}
+ #ov .critical-mark[data-theme=storm]{--signal:alert-bolt}
+}
+@keyframes alert-beacon{0%,30%,100%{transform:scale(1)}10%,23%{transform:scale(1.13)}16%{transform:scale(.97)}}
+@keyframes alert-flame{25%{transform:scale(.94,1.1) rotate(6deg)}60%{transform:scale(1.08,.95) rotate(-6deg)}}
+@keyframes alert-swell{25%{transform:translate(-1px,-1px)}75%{transform:translate(1px,1px)}}
+@keyframes alert-spin{to{transform:rotate(360deg)}}
+@keyframes alert-quake{5%,15%{transform:translateX(-1px)}10%,20%{transform:translateX(1px)}25%{transform:translateX(0)}}
+@keyframes alert-exit{25%{transform:translateX(1.7px)}50%{transform:translateX(0)}}
+@keyframes alert-bolt{10%,25%{transform:scale(1.14)}18%,34%{transform:scale(.95)}}
 #important button.goto{padding:5px 0;color:#83dfca;font-weight:700}
 #important li.focused b{color:#8ce6d2}
 #important li>div{min-width:0}
@@ -67,9 +93,9 @@
 #important header i::before,#important header i::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.2px solid #ff7b88;pointer-events:none;animation:news-wave 2.8s cubic-bezier(.18,.58,.38,1) infinite}
 #important header i::after{animation-delay:-1.4s}
 @keyframes news-wave{0%{transform:scale(.82);opacity:0}14%{opacity:.95}100%{transform:scale(2.85);opacity:0}}
-#ov .critical-mark .echo{fill:none;stroke:currentColor;stroke-width:1.5;pointer-events:none;transform-box:fill-box;transform-origin:center;animation:map-echo 3s ease-out infinite}
+#ov .critical-mark .echo{fill:none;stroke:currentColor;stroke-width:1.65;pointer-events:none;transform-box:fill-box;transform-origin:center;animation:map-echo 2.6s ease-out infinite}
 #ov .critical-mark.past .echo{display:none}
-@keyframes map-echo{from{transform:scale(1);opacity:.85}to{transform:scale(1.7);opacity:0}}
+@keyframes map-echo{0%{transform:scale(1.24);opacity:1}78%,100%{transform:scale(1.61);opacity:0}}
 #important .period{display:flex;padding:4px;gap:4px;margin:14px 0 10px;background:#0d192c;border:1px solid #263952;border-radius:14px}
 #important .period button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:10px;font-weight:700;color:#adbed4;transition:background .22s,color .22s}
 #important .period button[aria-pressed=true]{color:#eaf9ff;background:#28405b;box-shadow:0 2px 6px #0002}
@@ -110,7 +136,6 @@
 #important article:nth-of-type(4){animation-delay:.135s}
 @keyframes news-rise{from{transform:translateY(6px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){
- #ov .critical-mark .core{transition:none}
  #important .news-signal path:first-child{opacity:.85}
  #important *,#important header i::before,#important header i::after,#ov .critical-mark .echo{animation:none!important;transition:none!important;transform:none!important}
  #important header i::before,#important header i::after,#ov .critical-mark .echo{display:none}
