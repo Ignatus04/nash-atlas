@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- state ---------- */
-const S = {pass:(()=>{try{const a=JSON.parse(localStorage.getItem("atlas-pass")||"null");if(Array.isArray(a)&&a.length)return a;const m=localStorage.getItem("atlas-mode");if(m==="ru"||m==="by")return [m]}catch(e){}return ["ru","by"]})(), layer:(()=>{try{return localStorage.getItem("atlas-layer")==="safe"?"safe":"entry"}catch(e){return "entry"}})(), sel:{type:"home"}, area:null, areaGeo:new Map(), countries:[], cByK:new Map(), adm:null, cities:[], meta:{}, visa:null,
+const S = {pass:(()=>{try{const a=JSON.parse(localStorage.getItem("atlas-pass")||"null");if(Array.isArray(a)&&a.length)return a;const m=localStorage.getItem("atlas-mode");if(m==="ru"||m==="by")return [m]}catch(e){}return ["ru","by"]})(), layer:mapPreference("layer",["entry","safe","travel"]), pinMode:mapPreference("pins",["all","want","been"]), journeys:new Map(), sel:{type:"home"}, area:null, areaGeo:new Map(), countries:[], cByK:new Map(), adm:null, cities:[], meta:{}, visa:null,
   places:new Map(), seed:new Map(), dbPlaces:new Map(), lists:[], pickCb:null, db:null, user:null, sample:null, me:null, canWrite:true, admShown:null};
 
 /* ---------- helpers ---------- */
@@ -17,6 +17,44 @@ function fmtPop(n){if(!n)return"";if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).r
 function gmapsSearch(q){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q)}
 function gmapsLL(lat,lng){return "https://www.google.com/maps/search/?api=1&query="+lat+","+lng}
 
+function mapPreference(key,allowed){
+  try{
+    const v=localStorage.getItem("atlas-beta-"+key)??(key==="layer"?localStorage.getItem("atlas-layer"):null);
+    if(allowed.includes(v))return v;
+  }catch{}
+  return allowed[0];
+}
+function pinCounts(items){
+  const n={want:0,been:0,none:0};
+  for(const p of items)n[p.status==="want"||p.status==="been"?p.status:"none"]++;
+  return n;
+}
+function journeyStats(places){
+  const groups=new Map();
+  for(const p of places){
+    if(!p.k||!Number.isFinite(+p.lat)||!Number.isFinite(+p.lng))continue;
+    if(!groups.has(p.k))groups.set(p.k,[]);
+    groups.get(p.k).push(p);
+  }
+  return new Map(Array.from(groups,([k,items])=>[k,pinCounts(items)]));
+}
+function tripProgress(){
+  let total=0,been=0,want=0;
+  for(const k of S.cByK.keys()){
+    if(k==="AQ")continue;
+    total++;
+    const counts=S.journeys.get(k);
+    if(counts?.been)been++;
+    if(counts?.want)want++;
+  }
+  return {total,been,want};
+}
+function journeyColor(k){
+  const n=S.journeys.get(k);
+  if(n?.been&&S.pinMode!=="want")return "var(--pin-been)";
+  if(n?.want&&S.pinMode!=="been")return "var(--pin-want)";
+  return "#52657e";
+}
 function rebuildPlaces(){
   SIX=null; if(S.flags&&!document.querySelector(".bflags img[data-k]"))setTimeout(brandFlags,0);
   const m=new Map();
@@ -25,6 +63,10 @@ function rebuildPlaces(){
   for(const [id,p] of m) if(p.status&&!PIN[p.status]) m.set(id,{...p,status:""});
   if(S.contested?.length) for(const [id,p] of m){const k=viewK(p.k,+p.lng,+p.lat);if(k&&k!==p.k)m.set(id,{...m.get(id),k})}
   S.places=m;
+  S.journeys=journeyStats(m.values());
+  if(S.visa&&S.area&&S.layer==="travel"){
+    cvSetColors(true);drawLegend();renderSummary();
+  }
 }
 // RU and BY: our own checked rules (with notes); any other passport: Passport Index matrix
 const PASS_SHORT={ru:"РФ",by:"РБ"};
@@ -44,5 +86,5 @@ function codeFor(k){
   return worst;
 }
 function legendCode(c){return c==="M"||c==="H"?"F":c}
-function colorFor(k){if(!S.area)return "#22324c";if(!inA(k))return "#17243a";if(S.filter&&!(S.filter.dim||S.filter.ks)?.has(k))return "#1b273d";if(S.layer==="safe"){const l=safeOf(k)?.l;return l?SAFE[l].c:SAFE_NONE}if(k==="AQ")return ST.U.c;const c=codeFor(k);return c==="H"?ST.H.c:ST[legendCode(c)]?.c||ST.U.c}
+function colorFor(k){if(!S.area)return "#22324c";if(!inA(k))return "#17243a";if(S.filter&&!(S.filter.dim||S.filter.ks)?.has(k))return "#1b273d";if(S.layer==="travel")return journeyColor(k);if(S.layer==="safe"){const l=safeOf(k)?.l;return l?SAFE[l].c:SAFE_NONE}if(k==="AQ")return ST.U.c;const c=codeFor(k);return c==="H"?ST.H.c:ST[legendCode(c)]?.c||ST.U.c}
 

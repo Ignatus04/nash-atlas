@@ -1,7 +1,25 @@
 "use strict";
 /* ---------- events ---------- */
-document.querySelectorAll(".seg button[data-layer]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.layer===S.layer);b.onclick=()=>{S.layer=b.dataset.layer;try{localStorage.setItem("atlas-layer",S.layer)}catch(e){}
-  document.querySelectorAll(".seg button[data-layer]").forEach(x=>x.setAttribute("aria-pressed",x===b));liquidSeg();paint();drawZones();scheduleOverlay();if(S.sel.type==="home")renderHome();else if(S.sel.type==="country")renderCountry(S.sel.k)}});
+document.querySelectorAll(".seg button[data-layer]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.layer===S.layer);b.onclick=()=>{S.layer=b.dataset.layer;try{localStorage.setItem("atlas-beta-layer",S.layer)}catch(e){}
+  document.querySelectorAll(".seg button[data-layer]").forEach(x=>x.setAttribute("aria-pressed",x===b));liquidSeg();paint();drawZones();scheduleOverlay();
+  if(S.tab!=="places"&&S.tab!=="profile"){
+    if(S.sel.type==="home")renderHome();else if(S.sel.type==="country")renderCountry(S.sel.k);
+  }
+  renderSummary();
+}});
+const pinModes=document.querySelectorAll(".pin-modes [data-pins]");
+pinModes.forEach(b=>{
+  b.setAttribute("aria-pressed",b.dataset.pins===S.pinMode);
+  b.onclick=()=>{
+    if(S.pinMode===b.dataset.pins)return;
+    S.pinMode=b.dataset.pins;
+    try{localStorage.setItem("atlas-beta-pins",S.pinMode)}catch{}
+    pinModes.forEach(x=>x.setAttribute("aria-pressed",x===b));
+    hideTip();
+    if(S.layer==="travel")paint();
+    scheduleOverlay();
+  };
+});
 function flagImg(p){if(!p)return "";const src=S.flags?.[p.toUpperCase()];return src?`<img class="fimg" src="${src}" alt="">`:""}
 function setPass(arr){S.pass=arr;try{localStorage.setItem("atlas-pass",JSON.stringify(arr))}catch(e){}
   renderPassBtn();SIX=null;paint();drawLegend&&drawLegend();

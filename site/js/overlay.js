@@ -25,24 +25,31 @@ function scheduleOverlay(){if(ovPending)return;ovPending=true;requestAnimationFr
 function drawOverlay(){
   if(TILES)drawTiles(true);
   drawFound();
-  if(!drawCityTrip()){
+  const routing=drawCityTrip();
+  const modes=$(".pin-modes");
+  if(modes.hidden!==!!routing){modes.hidden=!!routing;topH()}
+  if(!routing){
     const home=!S.area;
     gAreas.style("display","none");
     gCities.style("display",home?"none":null);
     gPins.style("display",home?"none":null);
-    if(!home){const occ=[];drawPins(occ);drawCities(occ);drawWarn()}
+    if(!home){const occ=[];drawWarn(occ);drawPins(occ);drawCities(occ)}
   }
   importantFeed.draw();
 }
 // Kosovo ↔ Serbia: the one border where the order of the trip matters
 const WARN=[{id:"ks",lat:42.989,lng:21.215,k:"XK",title:"Косово → Сербия",text:"Если въехать в Косово из Албании, Северной Македонии или через аэропорт Приштины, а выехать в Сербию, Сербия может не пустить: такой въезд она считает незаконным пересечением своей границы. Из Сербии в Косово и обратно — обычно без проблем."}];
-function drawWarn(){
-  const vis=T.k>=2.2;
+function mapOverview(){return T.k<Math.max(2.2,kMin()*1.25)}
+function drawWarn(occ){
+  const vis=!mapOverview();
   const g=gWarn.selectAll("g.warn").data(vis?WARN:[],d=>d.id).join(en=>{const g=en.append("g").attr("class","warn");
     g.append("circle").attr("r",13);g.append("text").attr("class","warn-i").attr("y",5).text("!");
     g.on("click",(e,d)=>{e.stopPropagation();hideTip();select({type:"country",k:d.k},true)})
      .on("mousemove",(e,d)=>tipAt(e,`<b>⚠ ${esc(d.title)}</b>${esc(d.text)}`)).on("mouseleave",hideTip);return g});
-  g.each(d=>{const q=proj([d.lng,d.lat]);d.px=q[0];d.py=q[1]}).attr("transform",d=>`translate(${sx(d.px)},${T.applyY(d.py)})`);
+  g.each(d=>{const q=proj([d.lng,d.lat]);d.px=q[0];d.py=q[1];
+    const x=sx(d.px),y=T.applyY(d.py);
+    occ.push([x-15,y-15,x+15,y+15]);
+  }).attr("transform",d=>`translate(${sx(d.px)},${T.applyY(d.py)})`);
 }
 function hits(b,occ){return occ.some(o=>!(b[2]<o[0]||b[0]>o[2]||b[3]<o[1]||b[1]>o[3]))}
 const _tw=document.createElement("canvas").getContext("2d"),_twc=new Map();

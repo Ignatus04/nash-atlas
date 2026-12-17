@@ -114,7 +114,7 @@ function showTip(e,k){
   if(S.safeParts?.length){
     const part=partAt(k,ll);if(part){sf=safeOf(part.dk);nm=part.name;ek=part.dk}}
   const title=`<div class="tip-title">${hoverFlag(k,ll)}<b>${esc(nm)}</b></div>`;
-  t.innerHTML=S.layer==="safe"?`${title}${sf?.l?esc(SAFE[sf.l].label)+(sf.s?`<br><span style="color:var(--muted)">по оценке: ${esc(SRC[sf.s])}</span>`:""):"Нет оценки"}${zonesIn(k).length?`<br>Опасных районов: ${zonesIn(k).length}`:""}`
+  t.innerHTML=S.layer==="travel"?title+pinSummary(S.journeys.get(k)):S.layer==="safe"?`${title}${sf?.l?esc(SAFE[sf.l].label)+(sf.s?`<br><span style="color:var(--muted)">по оценке: ${esc(SRC[sf.s])}</span>`:""):"Нет оценки"}${zonesIn(k).length?`<br>Опасных районов: ${zonesIn(k).length}`:""}`
     :`${title}${S.pass.map(p=>{const e=entry(p,ek);return `${esc(pName(p))}: ${esc(ST[e.c]?.label||"нет данных")}${e.s?", "+esc(e.s):""}`}).join("<br>")}`;
   const r=$("#mapwrap").getBoundingClientRect();
   t.style.display="block"; t.style.left=Math.min(e.clientX-r.left+14,W-270)+"px"; t.style.top=(e.clientY-r.top+14)+"px";
@@ -136,7 +136,27 @@ function drawZones(){
 function placeZone(p){if(!S.zones)return null;if(p.__z!==undefined)return p.__z;let best=null;
   for(const f of S.zones){if(f.properties.k!==p.k)continue;const z=zoneInfo(f.properties.id);if(!z?.l||z.l<3)continue;if((!best||z.l>best.z.l)&&d3.geoContains(f,[p.lng,p.lat]))best={f,z}}
   return p.__z=best}
+function pinSummary(n){
+  if(!n)return "Нет сохранённых мест";
+  return [["want","Хочу"],["been","Уже был"],["none","Без отметки"]].filter(([key])=>n[key]).map(([key,label])=>label+" · "+n[key]).join(" &nbsp; ");
+}
+function tripSummary(){
+  const {been,total,want}=tripProgress();
+  return `Посещено ${been} из ${total} стран и территорий · В планах ${want}`;
+}
 function drawLegend(){
+  if(S.layer==="travel"){
+    const {been,total,want}=tripProgress();
+    $("#legend").innerHTML=`<h3>Мои путешествия</h3>
+      <div class="trip-count"><strong>${been}</strong> из ${total} стран и территорий посещено</div>
+      <progress class="trip-progress" value="${been}" max="${total||1}" aria-label="Посещено стран и территорий"></progress>
+      <ul>${S.pinMode!=="want"?'<li><span class="sw" style="background:var(--pin-been)"></span>Уже был · '+been+'</li>':""}
+      ${S.pinMode!=="been"?'<li><span class="sw" style="background:var(--pin-want)"></span>Хочу · '+want+'</li>':""}
+      <li><span class="sw" style="background:#52657e"></span>Остальные</li>
+      <li><span class="sw" style="background:repeating-linear-gradient(45deg,${SAFE[4].c} 0 3px,transparent 3px 6px)"></span>Опасный район</li></ul>
+      ${S.pinMode==="all"?'<div class="pins">Чтобы увидеть планы в посещённых странах,<br>выбери «Хочу».</div>':""}`;
+    return;
+  }
   if(S.layer==="safe"){
     $("#legend").innerHTML=`<h3>Безопасность — по МИДу, который лучше знает страну</h3><ul>${[1,2,3,4].map(l=>`<li><span class="sw" style="background:${SAFE[l].c}"></span>${SAFE[l].label}</li>`).join("")}<li><span class="sw" style="background:repeating-linear-gradient(45deg,${SAFE[4].c} 0 3px,transparent 3px 6px)"></span>Опасна часть региона</li></ul>
     <div class="pins"><span style="display:flex;gap:6px;align-items:center"><span class="dotc" style="background:transparent;box-shadow:0 0 0 2.5px ${SAFE[4].c}"></span>Наше место в опасном районе</span></div>`;return}

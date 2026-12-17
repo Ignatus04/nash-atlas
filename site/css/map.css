@@ -23,7 +23,7 @@
   --ocean:#0c1626; --ocean-2:#101e33; --ink:#eef1f6; --muted:#9aa7bb; --line:#22324b; --panel:#121f33; --panel-2:#18283f;
   --accent:#ff8a5c; --accent-ink:#1a0d06;
   --st-free:#4fbf94; --st-eta:#a8cf5c; --st-arrival:#e6c553; --st-evisa:#e8994d; --st-visa:#7d6b8f; --st-banned:#c84a55; --st-unknown:#3d4a60; --st-home:#e9e3d6;
-  --pin-want:#ff8a5c; --pin-been:#5fd0ff; --pin-none:#93a0b4;
+  --pin-want:#ff8a5c; --pin-been:#44d7b8; --pin-none:#93a0b4;
   --display:"Unbounded", "Manrope", system-ui, sans-serif;
   --body:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme:dark;
@@ -171,3 +171,8 @@ body.hastiles .c-dot{fill:#fff;stroke:#14213a}
 .cl-n{font:800 12.5px var(--body);fill:#0c1626;text-anchor:middle;pointer-events:none}
 .flag-code{font:800 7.5px var(--body);fill:#0c1626;text-anchor:middle}
 
+#ov .visited-soft:not(:hover) .pin,#ov .visited-soft:not(:hover) .pin-flag,
+#ov .visited-soft:not(:hover) .pin-lab,#ov .visited-soft:not(:hover) .ch-bg,
+#ov .visited-soft:not(:hover) .cl-body{opacity:.79}
+#ov .pin-flag .flag-code{font-size:7px}
+#ov .ch-status,#ov .cl-status,#ov .pin-symbol{pointer-events:none}

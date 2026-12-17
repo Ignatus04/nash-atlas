@@ -5,6 +5,27 @@
    Cards: t title, m text, mob text for phones (if it differs), art() the animated picture.
    Tour stops: sel {m: phone selector, d: computer selector}, t title, m text. A stop whose button isn't on screen is skipped. */
 /* ---- pictures for the guide, drawn from the real country outlines (simplified once, then reused) ---- */
+// Only for tiny guide illustrations and sharing previews. Keep the end of each line.
+function thin(out,step){
+  let x,y,last;
+  return {
+    point(a,b){out.point(a,b)},
+    lineStart(){
+      out.lineStart();
+      x=y=NaN;last=null;
+      this.point=(a,b)=>{
+        if((a-x)**2+(b-y)**2<step*step){last=[a,b];return}
+        out.point(a,b);x=a;y=b;last=null;
+      };
+    },
+    lineEnd(){
+      if(last)out.point(...last);
+      out.lineEnd();this.point=(a,b)=>out.point(a,b);
+    },
+    polygonStart(){out.polygonStart()},polygonEnd(){out.polygonEnd()},
+    sphere(){out.sphere()}
+  };
+}
 let gaGeo=null;
 function gaWorld(){
   if(gaGeo||!S.countries?.length||!S.visa) return gaGeo;
@@ -112,7 +133,7 @@ function gaPinScene(root){
     if(i>=pins.length){i=0;gaLater(()=>{pins.forEach(q=>q.classList.remove("on"));gaLater(drop,600)},2600)}else gaLater(drop,480)};
   gaLater(drop,350);
 }
-const GUIDE_VER=24;
+const GUIDE_VER=25;
 const gdBlobs=(n,cls)=>Array.from({length:n},(_,i)=>`<i class="${cls}" style="--i:${i}"></i>`).join("");
 // examples use only countries whose borders nobody disputes
 // every frame shows only borders nobody (or almost nobody) disputes: Western Europe, West Africa, the Americas
@@ -160,7 +181,8 @@ const GUIDE=[
     run:r=>gaMapsScene(r)},
 ];
 const TOUR=[
-  {since:2, sel:{m:'.seg[aria-label="Что показывать на карте"]',d:'.seg[aria-label="Что показывать на карте"]'}, t:"Въезд или безопасность", m:"Переключает, чем раскрашена карта."},
+  {since:2, sel:{m:'.seg[aria-label="Что показывать на карте"]',d:'.seg[aria-label="Что показывать на карте"]'}, t:"Цвета карты", m:"Выбери правила въезда, безопасность или карту своих поездок."},
+  {since:25, sel:{m:".pin-modes",d:".pin-modes"}, t:"Планы и поездки", m:"Сердце отмечает планы, галочка — посещённые места. Выбери «Хочу» или «Уже был», чтобы оставить на карте только нужные точки. В «Поездках» фильтр меняет и цвет стран."},
   {since:2, sel:{m:"#srchBtn",d:"#q"}, t:"Поиск", m:"Страны, города, регионы и аэропорты, а через «Найти на карте мира» — любое место: музей, пляж, парк."},
   {since:2, sel:{m:'#tabbar [data-tab="countries"]',d:"#cfq"}, t:"Страны", m:"Список стран с фильтрами: без визы, по прилёте, только безопасные."},
   {since:2, sel:{m:'#tabbar [data-tab="add"]',d:"#addBtn"}, t:"Добавить место", m:"По ссылке из Google Карт, через поиск или точкой на карте."},

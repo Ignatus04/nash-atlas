@@ -40,6 +40,7 @@ function renderSummary(){
     if(s.type!=="country"&&f) sub=`${esc(f.properties.ru)} · `+sub;
   } else if(s.type==="place"){const p=S.places.get(s.id); x=true; if(p){icon=flagImg(p.k)||"";title=p.name;sub=`<i class="dot" style="background:${pinOf(p.status).c}"></i>${esc(pinOf(p.status).label)}${placeLoc(p).line?` · ${esc(placeLoc(p).line)}`:""}`}}
   else if(s.type==="list"){x=true;icon=`<span class="sm-ic">${ic("pin",22)}</span>`;title=s.name;const n=placesIn(p=>p.list===s.name).length;sub=`${n} ${ruPlural(n,"место","места","мест")}`}
+  else if(S.layer==="travel"){icon=`<span class="sm-ic sm-hi">${ic("map",22)}</span>`;title="Мои путешествия";const progress=tripProgress();sub=`Был · ${progress.been} из ${progress.total}　Хочу · ${progress.want}`}
   else {icon=`<span class="sm-ic sm-hi">${ic("globe",22)}</span>`;title="Куда поедем?";
     const free=S.countries.filter(f=>{const c=codeFor(f.properties.k);return c!=="H"&&legendCode(c)==="F"}).length;
     sub=`<i class="dot" style="background:var(--st-free)"></i>${free} ${ruPlural(free,"страна","страны","стран")} без визы · ${esc(S.pass.map(pName).join(" + "))}`}
