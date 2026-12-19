@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- import ---------- */
-let impItems=[];
+let impItems=[],impReadId=0;
 function parseCSV(text){
   const rows=[];let row=[],cell="",q=false;
   for(let i=0;i<text.length;i++){const ch=text[i];
@@ -53,9 +53,17 @@ function renderImp(){
     <p class="hint" style="margin:6px 0 0">С координатами: ${withLL.length}. Без координат: ${noLL.length}${noLL.length?" (Google не кладёт их в CSV)":""}.</p>
     `:`<p class="err">В файле не нашлось сохранённых мест. Проверь, что в Takeout был отмечен раздел «Сохранённые».</p>`;
   $("#impGo").disabled=!impItems.length;
+  $("#impMark").hidden=!impItems.length;
 }
 async function runImport(){
-  const go=$("#impGo"); go.disabled=true;
+  const go=$("#impGo"),file=$("#impFile"),mark=$("#impMark");
+  if(go.disabled||!impItems.length)return;
+  const chosen=selectedMark(mark);
+  go.disabled=file.disabled=mark.disabled=true;
+  try{await saveImportedPlaces(chosen)}
+  finally{file.disabled=mark.disabled=false}
+}
+async function saveImportedPlaces(chosen){
   let items=impItems.slice();
   const noLL=items.filter(x=>x.lat==null);
   if(noLL.length&&$("#impGeo")?.checked&&S.sample){
@@ -72,9 +80,9 @@ ${chunk.map((x,j)=>`${j}. ${x.name}${x.note?" — "+x.note.slice(0,80).replace(/
   }
   const ready=items.filter(x=>x.lat!=null); const skipped=items.length-ready.length; let n=0;
   for(const x of ready){ $("#impInfo").innerHTML=`<p>Сохраняю: ${n+1} из ${ready.length}…</p>`;
-    try{await addPlace({...x,status:/избран|favou?rite|любим/i.test(x.list)?"":"want",tags:x.tags?.length?x.tags:[]});n++}catch(e){if(e?.code==="quota_exceeded"){status("Место в базе закончилось",6000);break}}}
+    try{await addPlace({...x,status:chosen,tags:x.tags?.length?x.tags:[]});n++}catch(e){if(e?.code==="quota_exceeded"){status("Место в базе закончилось",6000);break}}}
   $("#impInfo").innerHTML=`<p class="ok">Добавлено ${n} ${ruPlural(n,"место","места","мест")}.${skipped?` ${skipped} без координат пропущено: их можно добавить вручную по ссылке.`:""}</p>`;
-  impItems=[]; go.disabled=true;
+  impItems=[]; $("#impMark").hidden=true;
   select({type:"home"},false);
 }
 

@@ -67,3 +67,56 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mu
 .ok{color:#9ff0c8;font-size:13.5px}
 .close{position:absolute;right:12px;top:12px;background:none;border:0;font-size:20px;color:var(--muted);display:none}
 
+
+/* Одинаковая отметка в форме места и обоих вариантах импорта. */
+.place-mark{border:0;margin:0;padding:0;min-width:0;flex:none}
+.place-mark[hidden],.place-mark small:empty{display:none}
+.place-mark legend{color:var(--muted);padding:0 0 7px;font:600 13px/1.35 var(--body)}
+.mark-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+.mark-options label{position:relative;cursor:pointer;--mark:var(--pin-want)}
+.mark-options label:nth-child(2){--mark:var(--pin-been)}
+.mark-options label:last-child{--mark:var(--pin-none);grid-column:1/-1;justify-self:center}
+.mark-options input{position:absolute;width:1px;height:1px;opacity:0}
+.mark-options span{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:100%;padding:7px;
+  background:var(--panel-2);border:1px solid #354965;border-radius:13px;font:750 14px/1.25 var(--body);text-align:center}
+.mark-options svg{flex:none;color:var(--mark)}
+.mark-options [value="want"]+span svg{fill:currentColor}
+.mark-options [value="been"]+span svg{stroke-width:3}
+.mark-options [value=""]+span{min-height:32px;padding:5px 14px;background:none;border-color:transparent;border-radius:20px;font-size:12.5px;color:var(--muted)}
+.mark-options [value=""]+span:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+.mark-options label:hover span{border-color:var(--mark)}
+.mark-options input:checked+span{color:var(--ocean);background:var(--mark);border-color:var(--mark)}
+.mark-options input:checked+span svg{color:inherit}
+.mark-options input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.place-mark:disabled label{cursor:wait;opacity:.72}
+.place-mark small{display:block;color:#ffda8b;font-size:12px;margin-top:3px;line-height:1.45}
+#yiChoices:not(:empty){min-height:100px}
+@media(prefers-reduced-motion:no-preference){
+  .mark-options span,.mark-options svg{transition:color .18s,background-color .18s,border-color .18s,transform .15s}
+  .place-mark:enabled label:active span{transform:scale(.97)}
+}
+@media(max-width:390px){
+  .mark-options span{flex-direction:column;gap:4px;font-size:13px;padding:7px 3px}
+  .mark-options [value=""]+span{flex-direction:row;gap:6px}
+}
+#addMapL[hidden]{display:none}
+#addForm,#impModal .dlg,#mapListImport .abox{--form-pad:20px;padding:var(--form-pad);scroll-padding-bottom:85px}
+#addForm .map-imports,#impModal .map-imports,#impModal h3,#mapListImport .hint{margin:0}
+#impInfo:empty,#yiStatus:empty,#yiChoices:empty,#addErr:empty{display:none}
+#impInfo{overflow-wrap:anywhere}
+#impInfo p:first-child{margin-top:0}
+#impInfo p:last-child{margin-bottom:0}
+#addForm .foot,#impModal .foot{
+  position:sticky;bottom:calc(0px - var(--form-pad));z-index:1;flex:none;
+  margin:0 calc(0px - var(--form-pad)) calc(0px - var(--form-pad));padding:12px var(--form-pad);
+  background:var(--panel);border-top:1px solid var(--line)}
+#yiSave{position:sticky;bottom:0;flex:none;box-shadow:0 12px 0 12px #0f1a2e}
+#yiChoices input{accent-color:var(--pin-been);width:17px;height:17px;flex:none}
+#yiTitle{padding-right:25px}
+@media(max-width:480px){
+  #addForm,#impModal .dlg,#mapListImport .abox{--form-pad:15px;gap:11px;max-height:100%}
+  #addForm .foot,#impModal .foot{font-size:14px}
+  #impModal .foot button{padding-inline:8px}
+  #mapListImport .abox{max-height:calc(100dvh - 32px);min-width:0}
+  #mapListImport #yiTitle{font-size:17px}
+}

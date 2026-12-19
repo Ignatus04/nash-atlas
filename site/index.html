@@ -108,9 +108,7 @@
     <div id="addParse" class="hint">Подойдёт ссылка из адресной строки браузера: в ней есть координаты. В короткой ссылке maps.app.goo.gl координат нет, её сначала открой в браузере и скопируй адрес оттуда.</div>
     <div class="row2"><button type="button" class="btn small" id="addPick">Указать точку на карте</button><span id="addCoords" class="hint"></span></div>
     <label class="f" for="addName">Название<input class="txt" id="addName" required></label>
-    <label class="f" for="addStatus">Отметка
-      <select class="txt" id="addStatus"><option value="want">Хотим</option><option value="been">Были</option><option value="">Без отметки</option></select>
-    </label>
+    <fieldset id="addStatus" class="place-mark"></fieldset>
     <label class="f" for="addMap" id="addMapL" hidden>В какую карту<select class="txt" id="addMap"></select></label>
     <label class="f" for="addTags">Вайб и метки через запятую<input class="txt" id="addTags" placeholder="кофе, вид, романтика"></label>
     <label class="f" for="addNote">Заметка<textarea class="note" id="addNote"></textarea></label>
@@ -127,6 +125,7 @@
     <p class="hint" style="margin:0">На takeout.google.com отметь раздел «Сохранённые» и скачай архив. Сюда можно загрузить весь .zip или отдельные .csv и .json из него.</p>
     <label class="f" for="impFile">Файл<input class="txt" type="file" id="impFile" accept=".zip,.csv,.json,.geojson" multiple></label>
     <div id="impInfo"></div>
+    <fieldset id="impMark" class="place-mark" hidden></fieldset>
     <div class="foot"><button class="btn ghost" id="impCancel">Закрыть</button><button class="btn primary" id="impGo" disabled>Добавить на карту</button></div>
   </div>
 </div>

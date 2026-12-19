@@ -18,7 +18,7 @@ async function mapListRequest(params,google=false){
   if(!response.ok)throw new Error(data.error||"Не удалось загрузить места");
   return data;
 }
-function openMapImport(google){
+function openMapImport(google,initialMark){
   $("#impModal").classList.remove("on");
   closeAdd();
   if(S.db&&!S.canWrite){status("Откройте свою карту с правом редактирования");return}
@@ -29,7 +29,10 @@ function openMapImport(google){
     <button class="btn" id="yiLoad">Показать места</button>
     <p class="hint" id="yiStatus" role="status"></p>
     <div id="yiChoices" style="max-height:40vh;overflow:auto"></div>
+    <fieldset id="yiMark" class="place-mark" hidden></fieldset>
     <button class="btn primary" id="yiSave" disabled>Добавить выбранные</button>`,{labelledby:"yiTitle"});
+  const mark=el.querySelector("#yiMark");
+  setupMark(mark,"Отметка для выбранных мест",initialMark);
   const info=el.querySelector("#yiStatus"), choices=el.querySelector("#yiChoices");
   const load=el.querySelector("#yiLoad"), save=el.querySelector("#yiSave"), input=el.querySelector("#yiUrl");
   let items=[], title="", busy=false;
@@ -38,12 +41,13 @@ function openMapImport(google){
   function render(){
     choices.innerHTML=items.map((item,i)=>`<label style="display:flex;gap:10px;padding:8px 0"><input type="checkbox" data-i="${i}" ${item.done||!item.uri?"disabled":'checked'}><span>${esc(item.name)}${item.done?" · уже на карте":""}<small style="display:block">${esc(item.note)}</small></span></label>`).join("");
     save.disabled=!items.some(item=>!item.done&&item.uri);
+    mark.hidden=save.disabled;
   }
   choices.onchange=()=>{save.disabled=busy||!choices.querySelector("input:checked")};
-  input.oninput=()=>{items=[];choices.replaceChildren();save.disabled=true;info.textContent=""};
+  input.oninput=()=>{items=[];choices.replaceChildren();mark.hidden=true;save.disabled=true;info.textContent=""};
   load.onclick=async()=>{
     if(busy)return;
-    busy=true;load.disabled=true;save.disabled=true;choices.replaceChildren();items=[];
+    busy=true;load.disabled=true;save.disabled=true;mark.hidden=true;choices.replaceChildren();items=[];
     input.disabled=true;info.textContent="Загружаю список…";
     try{
       const data=await mapListRequest({u:input.value.trim()},google);
@@ -60,8 +64,9 @@ function openMapImport(google){
     finally{busy=false;load.disabled=false;input.disabled=false}
   };
   save.onclick=async()=>{
-    if(busy)return;
-    busy=true;save.disabled=true;load.disabled=true;input.disabled=true;
+    if(busy||save.disabled)return;
+    const chosen=selectedMark(mark);
+    busy=true;save.disabled=true;load.disabled=true;input.disabled=true;mark.disabled=true;
     const selected=[...choices.querySelectorAll("input:checked")].map(box=>items[+box.dataset.i]);
     choices.querySelectorAll("input").forEach(box=>box.disabled=true);
     const targetDb=S.db;
@@ -74,11 +79,11 @@ function openMapImport(google){
         if(!el.isConnected||!el.classList.contains("on"))break;
         if(S.db!==targetDb||S.db&&!S.canWrite)break;
         if(exists(item)){item.done=true;skipped++;continue}
-        await addPlace({name:item.name,note:item.note,url:item.url,lat:item.lat,lng:item.lng,list:title,status:"want",tags:[]});
+        await addPlace({name:item.name,note:item.note,url:item.url,lat:item.lat,lng:item.lng,list:title,status:chosen,tags:[]});
         item.done=true;added++;
       }catch(error){failed++}
     }
-    busy=false;load.disabled=false;input.disabled=false;
+    busy=false;load.disabled=false;input.disabled=false;mark.disabled=false;
     if(el.isConnected){
       render();
       info.textContent="Добавлено "+added+". Уже на карте "+skipped+". Не удалось загрузить "+failed+". "+(failed?"Можно повторить для оставшихся мест.":"");
@@ -88,5 +93,5 @@ function openMapImport(google){
 
 document.addEventListener("click",event=>{
   const button=event.target.closest?.("[data-yandex-import],[data-google-import]");
-  if(button)openMapImport(button.hasAttribute("data-google-import"));
+  if(button)openMapImport(button.hasAttribute("data-google-import"),button.closest("#addForm")?selectedMark($("#addStatus")):undefined);
 });

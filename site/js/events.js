@@ -119,18 +119,39 @@ $("#addForm").addEventListener("submit",async e=>{e.preventDefault();
   if(!addLL){$("#addErr").textContent="Нужна точка: вставь полную ссылку с координатами или укажи место на карте";return}
   const name=$("#addName").value.trim(); if(!name){$("#addErr").textContent="Добавь название";return}
   $("#addSave").disabled=true;
-  const p0={name,lat:addLL.lat,lng:addLL.lng,status:$("#addStatus").value,tags:splitTags($("#addTags").value),note:$("#addNote").value,url:$("#addUrl").value.trim()};
+  const p0={name,lat:addLL.lat,lng:addLL.lng,status:selectedMark($("#addStatus")),tags:splitTags($("#addTags").value),note:$("#addNote").value,url:$("#addUrl").value.trim()};
+  $("#addStatus").disabled=true;
   const target=!$("#addMapL").hidden?$("#addMap").value:null;
   try{
     if(target&&target!==S.acct?.map?.id){const {error}=await sb.from("docs").upsert({map_id:target,path:"places/"+newId("c"),data:await placeDoc(p0),updated_at:new Date().toISOString()});if(error)throw error;
       closeAdd();const m=S.acct.maps.find(x=>x.id===target);status(`«${name}» добавлено в карту «${m?.name||""}»`,4000)}
     else{const id=await addPlace(p0);closeAdd();select({type:"place",id},true)}}
   catch(err){$("#addErr").textContent=err?.code==="quota_exceeded"?"В базе закончилось место":"Не получилось сохранить, попробуй ещё раз"}
-  $("#addSave").disabled=false;});
+  $("#addStatus").disabled=false;$("#addSave").disabled=false;});
 $("#shareBtn").onclick=openShareMenu; $("#shareTop").onclick=openShareMenu;
-$("#importBtn").onclick=()=>{if(S.db&&!S.canWrite){status("У тебя доступ только на просмотр");return}impItems=[];$("#impFile").value="";$("#impInfo").innerHTML="";$("#impGo").disabled=true;$("#impModal").classList.add("on")};
+$("#importBtn").onclick=()=>{
+  if(S.db&&!S.canWrite){status("У тебя доступ только на просмотр");return}
+  if(!$("#impFile").disabled){
+    impReadId++;
+    impItems=[];$("#impFile").value="";$("#impInfo").innerHTML="";$("#impGo").disabled=true;
+    setupMark($("#impMark"),"Отметка для всех новых мест");
+    $("#impMark").hidden=true;
+  }
+  $("#impModal").classList.add("on");
+};
 $("#impCancel").onclick=()=>$("#impModal").classList.remove("on");
-$("#impFile").onchange=async e=>{$("#impInfo").innerHTML="<p>Читаю файл…</p>";try{impItems=await readImport([...e.target.files]);renderImp()}catch(x){$("#impInfo").innerHTML=`<p class="err">Не получилось прочитать файл. Подойдёт архив Takeout или .csv/.json из него.</p>`}};
+$("#impFile").onchange=async e=>{
+  const request=++impReadId;
+  impItems=[];$("#impGo").disabled=true;$("#impMark").hidden=true;
+  $("#impInfo").innerHTML="<p>Читаю файл…</p>";
+  try{
+    const items=await readImport([...e.target.files]);
+    if(request!==impReadId)return;
+    impItems=items;renderImp();
+  }catch(x){
+    if(request===impReadId)$("#impInfo").innerHTML='<p class="err">Не получилось прочитать файл. Подойдёт архив Takeout или .csv/.json из него.</p>';
+  }
+};
 $("#impGo").onclick=runImport;
 $("#sheetToggle").onclick=()=>{if(cityTrip)closeCityTrip(true);$("#panel").classList.toggle("min");$("#sheetToggle").textContent=$("#panel").classList.contains("min")?"▴":"▾"};
 $("#lbX").onclick=closeLB; $("#lbP").onclick=()=>openLB(lbI-1); $("#lbN").onclick=()=>openLB(lbI+1);
