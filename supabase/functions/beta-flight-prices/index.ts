@@ -15,7 +15,7 @@ Deno.serve(async req=>{
   const p=new URL(req.url).searchParams;
   const a=p.get("from")||"",b=p.get("to")||"",s=p.get("stops")||"";
   if(!/^[A-Z]{3}$/.test(a)||!/^[A-Z]{3}$/.test(b)||a===b||! /^[012]$/.test(s))return send({},400);
-  const token=env("TOKEN"),marker=env("MARKER"),trs=env("TRS");
+  const token=env("TOKEN"),marker=env("MARKER"),trs=env("TRS")||"620741";
   if(!token)return send({error:"token_missing"},503);
   const key=a+b+s, now=Date.now(), hit=cache.get(key);
   if(hit&&hit.until>now)return new Response(hit.body,{headers:cors});
