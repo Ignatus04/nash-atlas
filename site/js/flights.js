@@ -51,6 +51,7 @@
           <button>Прямые</button><button>До 1</button><button>До 2</button>
         </div>
         <label>Куда<input id="flyTo" type="search" placeholder="Город, страна или код аэропорта"></label>
+        <div id="flyFare" hidden aria-live="polite"></div>
         <div id="flyCount" aria-live="polite"></div>
         <div id="flyList"></div>
         <footer>Данные на ${date.split("-").reverse().join(".")} · <a href="https://whatflieswhere.com/data/routes" target="_blank" rel="noopener">WhatFliesWhere</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Названия переведены, пересадки рассчитаны в Атласе.</footer>
@@ -170,10 +171,53 @@
       }).join("")+(results.length>limit?'<button id="flyMore">Показать ещё</button>':"")||
         "В базе нет совпадений. Попробуй добавить пересадку или выбрать другой аэропорт.";
     }
+    const fareBox=find("#flyFare");
+    let fareTimer,controller;
+    function loadFare(route){
+      clearTimeout(fareTimer);
+      controller?.abort();
+      fareBox.hidden=!route;
+      fareBox.replaceChildren();
+      if(!route)return;
+      const from=route.path[0],to=route.path.at(-1),stops=route.path.length-2;
+      fareBox.textContent="Ищем цены на Авиасейлс…";
+      const request=controller=new AbortController();
+      fareTimer=setTimeout(async()=>{
+        const timeout=setTimeout(()=>request.abort(),13000);
+        try{
+          const query=new URLSearchParams({from,to,stops});
+          const response=await fetch(CFG.supabaseUrl+"/functions/v1/beta-flight-prices?"+query,{
+            signal:request.signal,headers:{apikey:CFG.supabaseKey}
+          });
+          if(!response.ok)throw Error("fare");
+          const {url,fare,partner,error,day}=await response.json();
+          if(controller!==request)return;
+          const link=new URL(url);
+          if(link.protocol!=="https:"||! /^(www\.aviasales\.ru|tp\.media|[a-z0-9-]+\.tp\.st)$/.test(link.hostname))throw Error("link");
+          const date=(fare?.date||day).split("-").reverse().join(".");
+          const airline=fare?.airline;
+          const hasLogo=/^[A-Z0-9]{2}$/.test(airline||"");
+          fareBox.innerHTML=`
+            <div class="fly-price">
+              ${hasLogo?`<img alt="${airline}" title="Код авиакомпании · ${airline}" width="38" height="38" referrerpolicy="no-referrer" src="https://img.wway.io/pics/root/${airline}@png?exar=1&rs=fit:80:80">`:""}
+              <div><b>${fare?"от "+Number(fare.rub).toLocaleString("ru")+" ₽":error?"Цены временно недоступны":"Нет свежей цены"}</b>
+              <small>${from} → ${to} · ${date} · в одну сторону</small></div>
+            </div>
+            <a target="_blank" rel="noopener noreferrer sponsored">Проверить на Авиасейлс ↗</a>
+            <small>${fare?"Цена из прошлых поисков. ":"Дата поиска через неделю. "}${stops?"Стыковка может отличаться. ":""}${partner==="ok"?"Партнёрская ссылка.":""}</small>`;
+          fareBox.querySelector("a").href=link.href;
+          const logo=fareBox.querySelector("img");
+          if(logo)logo.onerror=()=>logo.replaceWith(document.createTextNode(airline));
+        }catch{
+          if(controller===request)fareBox.textContent="Не удалось загрузить цены. Выбери направление ещё раз.";
+        }finally{clearTimeout(timeout)}
+      },450);
+    }
     function choose(k){
       active=k;
       for(const b of list.querySelectorAll("[data-air]"))b.setAttribute("aria-pressed",b.dataset.air===k);
       const route=routes.get(k);
+      loadFare(route);
       find("#flyTrip").innerHTML=(route?`<button id="flyClear" aria-label="Снять выделение">×</button>
         <b>${route.path.map(c=>esc(nodes[c].city)+" "+c).join(" → ")}</b>
         <strong>${level[route.path.length-2]} · ≈ ${Math.round(route.distance*6371).toLocaleString("ru")} км</strong>`:
@@ -219,7 +263,7 @@
     };
     find("#flyClose").onclick=()=>dialog.close();
     dialog.onpointerdown=e=>{if(!e.target.closest(".fly-origin"))reset()};
-    dialog.onclose=reset;
+    dialog.onclose=()=>{reset();if(!dialog.open)choose(null)};
     calculate();size();
   }
 })();
