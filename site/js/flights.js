@@ -1,0 +1,225 @@
+"use strict";
+(()=>{
+  const launch=$("#flyOpen");
+  let dialog,loading;
+  launch.onclick=async()=>{
+    if(!dialog){
+      dialog=document.createElement("dialog");
+      dialog.id="flights";
+      dialog.setAttribute("aria-label","Перелёты");
+      dialog.onkeydown=e=>e.stopPropagation();
+      document.body.append(dialog);
+    }
+    dialog.showModal();
+    if(loading)return;
+    loading=true;
+    dialog.innerHTML='<button autofocus>Загружаем направления… ×</button>';
+    dialog.firstChild.onclick=()=>dialog.close();
+    try{ explorer(await getData("flights")) }
+    catch(error){
+      console.warn(error);
+      loading=false;
+      dialog.innerHTML='<button>Не удалось загрузить направления. Закрыть ×</button>';
+      dialog.firstChild.onclick=()=>dialog.close();
+    }
+  };
+
+  function explorer({date,nodes}){
+    const find=s=>dialog.querySelector(s), airports=Object.keys(nodes);
+    const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s-]/g,"");
+    const groups=new Map(), countryNames=new Intl.DisplayNames(["ru"],{type:"region"});
+    for(const k of airports){
+      const a=nodes[k];
+      a.to=a.to.match(/.../g)||[];
+      a.country=/^[A-Z]{2}$/.test(a.cc)?countryNames.of(a.cc):a.cc;
+      a.key=norm([a.city,a.en,a.country].join(" "));
+      const id=a.cc+"|"+a.en;
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(k);
+      a.group=groups.get(id);
+    }
+    airports.sort((a,b)=>nodes[b].to.length-nodes[a].to.length);
+    let origin=nodes.SVO?.group||[airports[0]], stop=0, routes, results, active, limit;
+    const label=ks=>nodes[ks[0]].city+" · "+(ks.length===1?ks[0]:"все аэропорты");
+    const level=["Прямой","1 пересадка","2 пересадки"];
+    dialog.innerHTML=`
+      <section class="fly-side">
+        <header><h2>Перелёты</h2><button id="flyClose" aria-label="Закрыть">×</button></header>
+        <div class="fly-origin"><label>Откуда<input id="flyFrom" autocomplete="off" placeholder="Город или код аэропорта"></label>
+          <div id="flyOptions" hidden></div></div>
+        <div id="flyStops" role="group" aria-label="Максимум пересадок">
+          <button>Прямые</button><button>До 1</button><button>До 2</button>
+        </div>
+        <label>Куда<input id="flyTo" type="search" placeholder="Город, страна или код аэропорта"></label>
+        <div id="flyCount" aria-live="polite"></div>
+        <div id="flyList"></div>
+        <footer>Данные на ${date.split("-").reverse().join(".")} · <a href="https://whatflieswhere.com/data/routes" target="_blank" rel="noopener">WhatFliesWhere</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Названия переведены, пересадки рассчитаны в Атласе.</footer>
+      </section>
+      <section class="fly-world">
+        <canvas aria-label="Карта доступных аэропортов"></canvas>
+        <div class="fly-tools"><button aria-label="Приблизить">+</button><button aria-label="Отдалить">−</button><button aria-label="Весь мир">◎</button></div>
+        <div id="flyTrip"></div>
+      </section>`;
+    const from=find("#flyFrom"), to=find("#flyTo"), menu=find("#flyOptions"), list=find("#flyList");
+    const canvas=find("canvas"), ctx=canvas.getContext("2d");
+    let transform=d3.zoomIdentity, projection, points=[], frame;
+    let land;
+    const zoom=d3.zoom().scaleExtent([1,32]).on("zoom",e=>{transform=e.transform;schedule()});
+    const surface=d3.select(canvas).call(zoom);
+    function size(){
+      const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(devicePixelRatio,2);
+      if(!w||!h)return;
+      canvas.width=w*scale;canvas.height=h*scale;
+      ctx.setTransform(scale,0,0,scale,0,0);
+      projection=d3.geoNaturalEarth1().rotate([-nodes[origin[0]].xy[0],0])
+        .fitExtent([[10,10],[w-10,h-10]],{type:"Sphere"});
+      land=new Path2D(d3.geoPath(projection)({type:"FeatureCollection",features:S.countries})||"");
+      zoom.translateExtent([[0,0],[w,h]]);
+      surface.call(zoom.transform,d3.zoomIdentity);
+    }
+    new ResizeObserver(size).observe(canvas);
+    find(".fly-tools").onclick=e=>{
+      const i=[...e.currentTarget.children].indexOf(e.target);
+      if(i===2)surface.call(zoom.transform,d3.zoomIdentity);
+      else if(i>=0)surface.call(zoom.scaleBy,i===0?1.7:1/1.7);
+    };
+    function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
+    function draw(){
+      frame=0;
+      if(!dialog.open||!projection)return;
+      const w=canvas.clientWidth,h=canvas.clientHeight,t=transform;
+      ctx.clearRect(0,0,w,h);
+      ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.k,t.k);
+      const path=d3.geoPath(projection,ctx);
+      ctx.fillStyle="#233f59";ctx.fill(land,"evenodd");ctx.strokeStyle="#10243b";ctx.lineWidth=.65/t.k;ctx.stroke(land);
+      function line(ks,color,width){
+        ctx.beginPath();path({type:"LineString",coordinates:ks.map(k=>nodes[k].xy)});
+        ctx.strokeStyle=color;ctx.lineWidth=width/t.k;ctx.stroke();
+      }
+      if(!active)for(const k of results.slice(0,75)){
+        if(routes.get(k).path.length===2)line(routes.get(k).path,"#6bd8fa40",1);
+      }
+      const focus=active?routes.get(active).path:origin;
+      if(active){line(focus,"#061932",5);line(focus,"#ffac72",2.5)}
+      ctx.restore();
+      points=[];
+      function dot(k,color,r,tag){
+        const [x,y]=t.apply(projection(nodes[k].xy));
+        if(x<0||y<0||x>w||y>h)return;
+        ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+        if(tag){
+          ctx.strokeStyle="#fff";ctx.lineWidth=1.6;ctx.stroke();
+          ctx.font="bold 13px Manrope,sans-serif";ctx.lineWidth=4;ctx.strokeStyle="#08192c";
+          ctx.strokeText(k,x-13,y-12);ctx.fillStyle="#fff";ctx.fillText(k,x-13,y-12);
+        }
+        points.push({x,y,k});
+      }
+      ctx.globalAlpha=active ? .32 : 1;
+      for(const k of results)dot(k,["#5de4c8","#64bbff","#c598ff"][routes.get(k).path.length-2],results.length>400?2:3);
+      ctx.globalAlpha=1;
+      for(const k of new Set(focus))dot(k,"#ff925c",5,!!active||k===origin[0]);
+    }
+    function hit(e){
+      let best=14,k;
+      for(const p of points){
+        const d=Math.hypot(p.x-e.offsetX,p.y-e.offsetY);
+        if(d<=best){k=p.k;best=d}
+      }
+      return k;
+    }
+    canvas.onmousemove=e=>{
+      const k=hit(e);canvas.style.cursor=k?"pointer":"grab";
+      canvas.title=k?label([k]):"";
+    };
+    canvas.onclick=e=>{const k=hit(e);choose(routes.has(k)?k:null)};
+    // Breadth first by leg count. Break ties by total great-circle distance.
+    function calculate(){
+      routes=new Map();
+      let frontier=origin.map(k=>({path:[k],distance:0}));
+      for(let leg=0;leg<=stop;leg++){
+        const next=new Map();
+        for(const r of frontier){
+          const a=nodes[r.path.at(-1)];
+          for(const k of a.to){
+            if(routes.has(k)||origin.includes(k))continue;
+            const distance=r.distance+d3.geoDistance(a.xy,nodes[k].xy);
+            if(!next.has(k)||next.get(k).distance>distance)next.set(k,{path:[...r.path,k],distance});
+          }
+        }
+        for(const [k,r] of next)routes.set(k,r);
+        frontier=[...next.values()];
+      }
+      from.value=label(origin);
+      [...find("#flyStops").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===stop));
+      filter();
+    }
+    function filter(){
+      const q=norm(to.value);
+      if(transform.k!==1)surface.call(zoom.transform,d3.zoomIdentity);
+      results=airports.filter(k=>routes.has(k)&&(nodes[k].key.includes(q)||k.toLowerCase().startsWith(q)));
+      results.sort((a,b)=>Number(norm(b)===q)-Number(norm(a)===q)||routes.get(a).path.length-routes.get(b).path.length);
+      limit=40;list.scrollTop=0;
+      find("#flyCount").textContent="Аэропортов назначения · "+results.length;
+      choose(q&&results.length?results[0]:null);
+      render();
+    }
+    function render(){
+      list.innerHTML=results.slice(0,limit).map(k=>{
+        const a=nodes[k],r=routes.get(k);
+        return `<button data-air="${k}" aria-pressed="${active===k}"><b>${esc(a.city)} <i>${k}</i></b><small>${esc(a.country)} · ${level[r.path.length-2]}</small></button>`;
+      }).join("")+(results.length>limit?'<button id="flyMore">Показать ещё</button>':"")||
+        "В базе нет совпадений. Попробуй добавить пересадку или выбрать другой аэропорт.";
+    }
+    function choose(k){
+      active=k;
+      for(const b of list.querySelectorAll("[data-air]"))b.setAttribute("aria-pressed",b.dataset.air===k);
+      const route=routes.get(k);
+      find("#flyTrip").innerHTML=(route?`<button id="flyClear" aria-label="Снять выделение">×</button>
+        <b>${route.path.map(c=>esc(nodes[c].city)+" "+c).join(" → ")}</b>
+        <strong>${level[route.path.length-2]} · ≈ ${Math.round(route.distance*6371).toLocaleString("ru")} км</strong>`:
+        `<b>Выбери аэропорт на карте или в списке</b>
+          <div class="fly-key"><span>Прямые</span>${stop?'<span>1 пересадка</span>':''}${stop===2?'<span>2 пересадки</span>':''}</div>`)+
+        '<small>Схема включает будущие рейсы. Даты и время стыковок не проверены. По России данные неполные.</small>';
+      if(route)find("#flyClear").onclick=()=>choose(null);
+      schedule();
+    }
+    function options(){
+      const q=norm(from.value);
+      const matches=airports.filter(k=>nodes[k].to.length&&(nodes[k].key.includes(q)||norm(k).startsWith(q)));
+      matches.sort((a,b)=>Number(norm(b)===q)-Number(norm(a)===q));
+      const rows=[],seen=new Set();
+      for(const k of matches.slice(0,30)){
+        const a=nodes[k];
+        if(a.group.length>1&&!seen.has(a.group)&&norm(k)!==q)rows.push(a.group);
+        seen.add(a.group);rows.push([k]);
+      }
+      menu.innerHTML=rows.map(ks=>`<button data-codes="${ks.join(",")}">${esc(label(ks))}<small>${esc(nodes[ks[0]].country)}</small></button>`).join("")||"Нет совпадений";
+      menu.hidden=false;menu.scrollTop=0;
+    }
+    function reset(){delete menu.dataset.touch;menu.hidden=true;from.value=label(origin)}
+    from.onfocus=()=>{from.value="";options()};
+    from.oninput=options;
+    from.onkeydown=e=>{
+      if(e.key==="Enter")menu.querySelector("button")?.click();
+      if(e.key==="Escape"){e.preventDefault();reset();from.blur()}
+    };
+    find(".fly-origin").onfocusout=e=>{if(!menu.dataset.touch&&!e.currentTarget.contains(e.relatedTarget))reset()};
+    menu.onmousedown=e=>e.preventDefault();
+    menu.onpointerdown=()=>{menu.dataset.touch="1"};
+    menu.onpointercancel=()=>delete menu.dataset.touch;
+    menu.onclick=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      origin=b.dataset.codes.split(",");reset();from.blur();size();calculate();
+    };
+    to.oninput=filter;
+    [...find("#flyStops").children].forEach((b,i)=>b.onclick=()=>{stop=i;calculate()});
+    list.onclick=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      if(b.id==="flyMore"){limit+=40;render()}else choose(b.dataset.air);
+    };
+    find("#flyClose").onclick=()=>dialog.close();
+    dialog.onpointerdown=e=>{if(!e.target.closest(".fly-origin"))reset()};
+    dialog.onclose=reset;
+    calculate();size();
+  }
+})();

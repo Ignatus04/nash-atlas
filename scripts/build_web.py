@@ -57,6 +57,15 @@ for f in sorted(os.listdir(S+'data')):
     out=json.dumps(d,ensure_ascii=False,separators=(',',':'))
     open(OUT+'data/'+f,'w',encoding='utf-8').write(out); sizes[f]=len(out.encode())
 
+# Keep the bundled snapshot when the upstream feed is unavailable.
+if BETA and os.getenv('GITHUB_ACTIONS') == 'true':
+    from pathlib import Path
+    from flight_data import refresh
+    try:
+        refresh(Path(OUT+'data/flights.json'))
+    except Exception as error:
+        print("Using bundled flight network:", error)
+
 # Detailed OSM geometry is fetched by nearby country, never on the first screen.
 # Store the generated sources compressed in Git; serve ordinary cacheable JSON.
 os.makedirs(OUT+'data/borders',exist_ok=True)

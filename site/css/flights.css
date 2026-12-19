@@ -1,0 +1,53 @@
+.topbar .seg #flyOpen{color:#61e0cd;display:flex;align-items:center;justify-content:center;gap:5px}
+#flyOpen span{font-size:18px}
+#flights{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(1440px,96vw);max-width:100%;height:min(880px,94dvh);max-height:100%;border:1px solid #354c65;border-radius:22px;background:#102036;color:#eef6ff;overflow:hidden}
+#flights[open]{display:grid;grid-template-columns:340px minmax(0,1fr);grid-template-rows:100%}
+#flights::backdrop{background:#010916ba;backdrop-filter:blur(6px)}
+#flights button{border:0;border-radius:11px;background:#1b324c;color:inherit;padding:9px 12px;font:inherit;cursor:pointer}
+#flights button:hover{background:#294766}
+#flights button[aria-pressed=true]{background:#60ddc5;color:#092636}
+#flights button[aria-pressed=true] *{color:inherit}
+#flights header,#flyStops{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#flights h2{margin:0;font:700 21px Unbounded,sans-serif}
+#flights header button,#flights #flyClear{font-size:23px;line-height:20px}
+.fly-side{display:flex;flex-direction:column;min-height:0;gap:12px;padding:20px;overflow:auto}
+#flights label{display:block;color:#a6bad1;font-size:13px;font-weight:700}
+#flights input{display:block;width:100%;min-width:0;box-sizing:border-box;border:1px solid #334964;background:#0a192d;color:#fff;font:600 15px Manrope,sans-serif;border-radius:12px;padding:11px;margin-top:5px}
+#flights :focus-visible{outline:2px solid #67e6ce;outline-offset:-2px}
+#flyStops button{flex:1;white-space:nowrap;font-size:14px;font-weight:700}
+.fly-origin{position:relative}
+#flyOptions{position:absolute;z-index:3;top:100%;left:0;right:0;max-height:min(310px,38dvh);overflow:auto;background:#102036;padding:5px;border:1px solid #3c526e;border-radius:12px;box-shadow:0 12px 30px #0006}
+#flyList{flex:auto;overflow:auto;min-height:80px}
+#flyCount{font-size:13px;color:#75decf;font-weight:700}
+#flyOptions button,#flyList button{width:100%;text-align:left;margin-bottom:5px}
+#flyList i{float:right;color:#80e7d4;font:700 14px monospace;letter-spacing:1px}
+#flights small,#flights footer{display:block;font-size:12px;line-height:1.45;color:#afc2d8}
+#flights a{color:#8eddec}
+.fly-world{position:relative;background:radial-gradient(ellipse at 50% 40%,#122f48,#071324);min-height:0}
+.fly-world canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.fly-tools{position:absolute;right:12px;top:12px;display:grid;gap:4px}
+#flights .fly-tools button{font:600 20px/1 Manrope;width:40px;height:40px;padding:0}
+#flyTrip{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);width:min(540px,94%);box-sizing:border-box;background:#101f35ed;border:1px solid #34516a;border-radius:16px;padding:13px 18px;font-size:15px;box-shadow:0 6px 24px #02091652}
+#flyTrip strong{display:block;color:#6be6ca;margin-top:4px}
+#flyTrip small{margin-top:5px}
+#flyClear{float:right;margin-left:6px}
+@media(max-width:860px){
+ .topbar .seg [data-layer-icon]{display:none}
+ .topbar .seg #flyOpen{gap:1px}
+ #flyOpen span{display:none}
+ #flights[open]{width:100%;height:100dvh;border:0;border-radius:0;grid-template-columns:100%;grid-template-rows:minmax(0,1fr) 44%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ .fly-side{padding:10px 14px;gap:6px}
+ #flights input{padding:8px;margin-top:2px;font-size:16px}
+ #flights footer{font-size:10px}
+ #flyTrip{font-size:13px;bottom:5px;padding:7px 10px}
+ #flyTrip small{font-size:11px}
+ .fly-tools{top:5px;right:5px}
+ #flights .fly-tools button{width:34px;height:34px}
+}
+@media(max-width:380px){.topbar .seg button{font-size:11px!important;padding-inline:1px}}
+@media(max-height:620px) and (min-width:600px){#flights[open]{grid-template-columns:300px 1fr;grid-template-rows:100%}}
+.fly-key{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin:6px 0}
+.fly-key span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#5de4c8;margin-right:4px}
+.fly-key span:nth-child(2):before{background:#64bbff}
+.fly-key span:nth-child(3):before{background:#c598ff}
+#flyTrip{max-height:44%;overflow:auto}
