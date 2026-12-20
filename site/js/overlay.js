@@ -60,14 +60,18 @@ const WORLD_CITIES=new Set(["GB|London","FR|Paris","IT|Rome","TR|Istanbul","JP|T
   "EG|Cairo","NG|Lagos","KE|Nairobi","ZA|Cape Town","US|New York","US|Los Angeles","MX|Mexico City","CA|Toronto",
   "BR|Rio de Janeiro","AR|Buenos Aires","PE|Lima","CL|Santiago","AU|Sydney","NZ|Auckland"]);
 const DETAIL_K=4;
+function worldCityVisible(iso,en,cap,home){
+  return WORLD_CITIES.has(iso+"|"+en)||(cap&&home.has(iso));
+}
+function cityRankAtScale(k){return Math.min(10,Math.floor(1+Math.log2(k)*1.35))}
 function drawCities(occ){
   if(TILES&&tilesOk&&BASEMAPS[basemap].url&&T.k>=14){gCities.selectAll("g.cty").remove();return}
-  const k=T.k, maxRank=Math.min(10,Math.floor(1+Math.log2(k)*1.35)), selK=S.sel.k;
+  const k=T.k, maxRank=cityRankAtScale(k), selK=S.sel.k;
   const out=[]; let budget=window.innerWidth<=860?60:120;
   const world=!selK&&k<DETAIL_K, home=new Set(S.pass.map(p=>p.toUpperCase()));
   for(const c of S.cities){
     const [ru,en,lat,lon,iso,adm,pop,rank,cap]=c;
-    if(world){if(!WORLD_CITIES.has(iso+"|"+en)&&!(cap&&home.has(iso)))continue}
+    if(world){if(!worldCityVisible(iso,en,cap,home))continue}
     else if(!inA(iso)) continue;
     const boost=(selK&&iso===selK)?2:0;
     if(!world&&rank>maxRank+boost && !(cap&&k>2.2)) continue;
