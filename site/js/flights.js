@@ -45,8 +45,8 @@ const cityFlights=(()=>{
     dialog.innerHTML='<button autofocus>Загружаем направления… ×</button>';
     dialog.firstChild.onclick=()=>dialog.close();
     try{
-      const [data,directory,links,world]=await Promise.all([getData("flights"),airportDirectory(),getData("flight-links"),getData("flight-world")]);
-      explorer(structuredClone(data),directory,links,world,city);
+      const [data,directory,links,world,week]=await Promise.all([getData("flights"),airportDirectory(),getData("flight-links"),getData("flight-world"),getData("flight-week").catch(()=>null)]);
+      explorer(structuredClone(data),directory,links,world,city,week);
       if(city)switchCity(city);
     }
     catch(error){
@@ -57,7 +57,8 @@ const cityFlights=(()=>{
     }
   };
 
-  function explorer({date,nodes},directory,links,world,city){
+  function explorer({date,nodes},directory,links,world,city,week){
+    if(!(Date.parse(week?.dates?.at(-1))>Date.now()-21*86400000))week=null;
     for(const [code,[id,cc,city,en,x,y]] of Object.entries(directory)){
       if(nodes[code]&&nodes[code].cc!==cc)continue;
       nodes[code]={id,cc,city,en,xy:nodes[code]?.xy||[x,y],to:nodes[code]?.to||""};
@@ -67,7 +68,7 @@ const cityFlights=(()=>{
     const groups=new Map(), countryNames=new Intl.DisplayNames(["ru"],{type:"region"});
     for(const k of airports){
       const a=nodes[k];
-      const current=(a.to+(links[k]||"")).match(/.../g)||[];
+      const current=(a.to+(links[k]||"")+(week?.links[k]||"")).match(/.../g)||[];
       a.verified=new Set(current);
       a.to=[...new Set([...current,...(world.links[k]?.match(/.../g)||[])])].filter(code=>nodes[code]&&code!==k);
       a.country=/^[A-Z]{2}$/.test(a.cc)?countryNames.of(a.cc):a.cc;
@@ -78,22 +79,24 @@ const cityFlights=(()=>{
       a.group=groups.get(id);
     }
     airports.sort((a,b)=>nodes[b].to.length-nodes[a].to.length);
-    let origin=nodes.SVO?.group||[airports[0]], stop=0, routes, results, active, limit;
+    let origin=nodes.SVO?.group||[airports[0]], stop=0, routes, results, active;
     const label=ks=>nodes[ks[0]].city+" · "+(ks.length===1?ks[0]:"все аэропорты");
     const level=["Прямой","1 пересадка","2 пересадки"];
     dialog.innerHTML=`
       <section class="fly-side">
         <header><h2>Перелёты</h2><button id="flyClose" aria-label="Закрыть">×</button></header>
-        <div class="fly-origin"><label>Откуда<input id="flyFrom" autocomplete="off" placeholder="Город или код аэропорта"></label>
+        <div class="fly-origin"><label>Откуда<input id="flyFrom" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Город или код аэропорта"></label>
           <div id="flyOptions" hidden></div></div>
         <div id="flyStops" role="group" aria-label="Максимум пересадок">
           <button>Прямые</button><button>До 1</button><button>До 2</button>
         </div>
-        <label>Куда<input id="flyTo" type="search" placeholder="Город, страна или код аэропорта"></label>
+        <label>Куда<input id="flyTo" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" type="search" placeholder="Город, страна или код аэропорта"></label>
         <div id="flyFare" hidden aria-live="polite"></div>
         <div id="flyCount" aria-live="polite"></div>
         <div id="flyList"></div>
-        <footer>Данные на ${date.split("-").reverse().join(".")} · <a href="https://whatflieswhere.com/data/routes" target="_blank" rel="noopener">WhatFliesWhere</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://www.flightsfrom.com/" target="_blank" rel="noopener">FlightsFrom</a> · <a href="https://github.com/Jonty/airline-route-data/tree/ff16a0749fd642e469a5f561a984e77ae3740b7f" target="_blank" rel="noopener">выгрузка ${world.date.split("-").reverse().join(".")}</a> · Авиасейлс. Данные адаптированы.</footer>
+        <footer><details><summary>Источники и даты рейсов</summary>
+          ${week?`<a href="https://github.com/omaxim/airline-route-data/tree/main/days" target="_blank" rel="noopener">Табло FlightsFrom</a> · ${week.dates.map(d=>d.slice(5).split("-").reverse().join(".")).join(", ")} (частичные данные)<br>`:""}
+          Данные на ${date.split("-").reverse().join(".")} · <a href="https://whatflieswhere.com/data/routes" target="_blank" rel="noopener">WhatFliesWhere</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://www.flightsfrom.com/" target="_blank" rel="noopener">FlightsFrom</a> · <a href="https://github.com/Jonty/airline-route-data/tree/ff16a0749fd642e469a5f561a984e77ae3740b7f" target="_blank" rel="noopener">выгрузка ${world.date.split("-").reverse().join(".")}</a> · Авиасейлс. Данные адаптированы.</details></footer>
       </section>
       <section class="fly-world">
         <canvas aria-label="Карта доступных аэропортов"></canvas>
@@ -225,7 +228,7 @@ const cityFlights=(()=>{
       if(hover!==next){hover=next;schedule()}
     };
     canvas.onmouseleave=()=>{hover=null;schedule()};
-    canvas.onclick=e=>{const k=hit(e);choose(routes.has(k)?k:null)};
+    canvas.onclick=e=>{const k=hit(e);choose(routes.has(k)?k:null,true)};
     // Breadth first by leg count. Break ties by total great-circle distance.
     const refreshed=new Map();
     let revision=0, pinnedCity=null;
@@ -240,10 +243,12 @@ const cityFlights=(()=>{
           const r=await fetch(CFG.supabaseUrl+"/functions/v1/beta-flight-prices?mode=direct&from="+k,
             {headers:{apikey:CFG.supabaseKey},signal:AbortSignal.timeout(10000)});
           if(!r.ok)return;
-          const {direct}=await r.json();
+          const {direct,prices}=await r.json();
           if(!Array.isArray(direct))return;
           const a=nodes[k];
           a.live=new Set(direct);
+          a.prices=prices||[];
+          a.minDirect=new Map(a.prices.filter(([,n])=>n===0).map(([dest,,price])=>[dest,price]));
           a.base??=a.to;
           a.to=[...new Set([...a.base,...direct.filter(code=>Object.hasOwn(nodes,code))])];
           refreshed.set(k,Date.now());
@@ -263,13 +268,15 @@ const cityFlights=(()=>{
             const distance=r.distance+d3.geoDistance(a.xy,nodes[k].xy);
             const older=r.older+Number(!a.verified.has(k)&&!a.live?.has(k));
             const prev=next.get(k);
-            if(!prev||older<prev.older||(older===prev.older&&distance<prev.distance))next.set(k,{path:[...r.path,k],distance,older});
+            const price=leg===0?(a.minDirect?.get(k)??Infinity):Infinity;
+            if(!prev||older<prev.older||(older===prev.older&&(price<prev.price||
+              (price===prev.price&&distance<prev.distance))))next.set(k,{path:[...r.path,k],distance,older,price});
           }
         }
         for(const [k,r] of next)routes.set(k,r);
         frontier=[...next.values()];
       }
-      from.value=label(origin);
+      if(!keep||menu.hidden)from.value=label(origin);
       [...find("#flyStops").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===stop));
       filter(keep);
     }
@@ -279,19 +286,57 @@ const cityFlights=(()=>{
       if(!keep&&transform.k!==1)surface.call(zoom.transform,d3.zoomIdentity);
       results=airports.filter(k=>routes.has(k)&&(!pinnedCity||pinnedCity.includes(k))&&(nodes[k].key.includes(q)||k.toLowerCase().startsWith(q)));
       results.sort((a,b)=>Number(norm(b)===q)-Number(norm(a)===q)||routes.get(a).path.length-routes.get(b).path.length);
-      if(!keep){limit=40;list.scrollTop=0}
-      find("#flyCount").textContent="Аэропортов назначения · "+results.length;
+      if(!keep){list.scrollTop=0}
       const next=keep&&results.includes(active)?active:q&&results.length?results[0]:null;
       if(!keep||active!==next||(next&&routes.get(next).path.join()+":"+routes.get(next).older!==displayed))choose(next);
       else schedule();
-      render();
+      render(keep);
     }
-    function render(){
-      list.innerHTML=results.slice(0,limit).map(k=>{
-        const a=nodes[k],r=routes.get(k);
-        return `<button data-air="${k}" aria-pressed="${active===k}"><b>${esc(a.city)} <i>${k}</i></b><small>${esc(a.country)} · ${level[r.path.length-2]}${r.older?" · уточнить":""}</small></button>`;
-      }).join("")+(results.length>limit?'<button id="flyMore">Показать ещё</button>':"")||
-        "В базе нет совпадений. Попробуй добавить пересадку или выбрать другой аэропорт.";
+    function render(keep){
+      const expanded=new Set(keep?[...list.querySelectorAll("details[open]")].map(d=>d.dataset.cc):[]);
+      const y=list.scrollTop, byCountry=new Map(), visible=new Set(results);
+      for(const k of results){
+        const {cc,country}=nodes[k];
+        if(!byCountry.has(cc))byCountry.set(cc,{country,keys:[],low:Infinity,high:0});
+        byCountry.get(cc).keys.push(k);
+      }
+      for(const code of origin)for(const [k,n,lo,hi] of nodes[code].prices||[]){
+        if(n>stop||!visible.has(k))continue;
+        const group=byCountry.get(nodes[k].cc);
+        group.low=Math.min(group.low,lo);
+        group.high=Math.max(group.high,hi);
+      }
+      const prices=[...byCountry.values()].some(g=>g.high);
+      find("#flyCount").innerHTML=`Стран · ${byCountry.size} &nbsp; Аэропортов · ${results.length}`+
+        (prices?"<small>Цены из прошлых поисков в одну сторону, на разные даты</small>":"");
+      const money=n=>n.toLocaleString("ru");
+      const fragment=document.createDocumentFragment();
+      for(const [cc,{country,keys,low,high}] of byCountry){
+        const d=document.createElement("details");
+        d.dataset.cc=cc;
+        const range=high?(money(low)+(low===high?"":"–"+money(high))+" ₽"):"";
+        d.innerHTML=`<summary>${flagImg(cc)||"<span>✈</span>"}<span>${esc(country)} <em>${keys.length}</em>${range?`<small>${range}</small>`:""}</span></summary>`;
+        const fill=()=>{
+          if(!d.open||d.children.length>1)return;
+          d.insertAdjacentHTML("beforeend",keys.map(k=>{
+            const r=routes.get(k);
+            return `<button data-air="${k}" aria-pressed="${active===k}"><b>${esc(nodes[k].city)} <i>${k}</i></b><small>${level[r.path.length-2]}${r.older?" · уточнить":""}</small></button>`;
+          }).join(""));
+        };
+        d.ontoggle=fill;
+        d.open=expanded.has(cc)||(!keep&&(keys.includes(active)||byCountry.size===1));
+        fill();
+        fragment.append(d);
+      }
+      const focused=list.contains(document.activeElement)?document.activeElement:null;
+      const focusCC=focused?.closest("details")?.dataset.cc;
+      list.replaceChildren(fragment);
+      if(focusCC){
+        const group=[...list.children].find(d=>d.dataset.cc===focusCC);
+        group?.querySelector(focused.dataset.air?'[data-air="'+focused.dataset.air+'"]':"summary")?.focus({preventScroll:true});
+      }
+      if(!results.length)list.textContent="Нет совпадений. Попробуй добавить пересадку или выбрать другой аэропорт.";
+      if(keep)list.scrollTop=y;
     }
     const fareBox=find("#flyFare");
     let fareTimer,controller;
@@ -312,7 +357,7 @@ const cityFlights=(()=>{
             signal:request.signal,headers:{apikey:CFG.supabaseKey}
           });
           if(!response.ok)throw Error("fare");
-          const {url,fare,partner,error,day}=await response.json();
+          const {url,directUrl,fare,partner,error,day}=await response.json();
           if(controller!==request)return;
           const link=new URL(url);
           if(link.protocol!=="https:"||! /^(www\.aviasales\.ru|tp\.media|[a-z0-9-]+\.tp\.st)$/.test(link.hostname))throw Error("link");
@@ -320,18 +365,27 @@ const cityFlights=(()=>{
           const airline=fare?.airline;
           const hasLogo=/^[A-Z0-9]{2}$/.test(airline||"");
           fareBox.innerHTML=`
-            <div class="fly-price">
+            <a class="fly-price" target="_blank" rel="noopener noreferrer">
               ${hasLogo?`<img alt="${airline}" title="Код авиакомпании · ${airline}" width="38" height="38" referrerpolicy="no-referrer" src="https://img.wway.io/pics/root/${airline}@png?exar=1&rs=fit:80:80">`:""}
               <div><b>${fare?.flight&&hasLogo?airline+" "+esc(fare.flight)+" · ":""}${fare?"от "+Number(fare.rub).toLocaleString("ru")+" ₽":error?"Цены временно недоступны":"Нет свежей цены"}</b>
               <small>${from} → ${to} · ${date} ${fare?.time?esc(fare.time):""} · в одну сторону</small></div>
-            </div>
-            <a target="_blank" rel="noopener noreferrer sponsored">${fare?.ticket?"Открыть билет":"Искать билеты"} на Авиасейлс ↗</a>
+            </a>
+            <button type="button" class="fly-book">${fare?.ticket?"Открыть билет":"Искать билеты"} на Авиасейлс ↗</button>
             <small>${fare?"Цена из прошлых поисков. ":"Дата поиска через неделю. "}${stops?"Сверь стыковку в билете. ":""}${partner==="ok"?"Партнёрская ссылка.":""}</small>`;
-          fareBox.querySelector("a").href=link.href;
+          const direct=new URL(directUrl||link.href);
+          const plain=direct.origin==="https://www.aviasales.ru"?direct.href:link.href;
+          const price=fareBox.querySelector("a");
+          price.href=plain;
+          price.title="Перейти напрямую на Авиасейлс";
+          price.querySelector("b").append(" ↗");
+          fareBox.querySelector("button").onclick=()=>window.open(link.href,"_blank","noopener,noreferrer");
           const logo=fareBox.querySelector("img");
           if(logo)logo.onerror=()=>logo.replaceWith(document.createTextNode(airline));
         }catch{
-          if(controller===request)fareBox.textContent="Не удалось загрузить цены. Выбери направление ещё раз.";
+          if(controller===request){
+            fareBox.innerHTML='Цены временно недоступны. <button class="fly-book" type="button">Повторить поиск</button>';
+            fareBox.querySelector("button").onclick=()=>loadFare(route);
+          }
         }finally{clearTimeout(timeout)}
       },450);
     }
@@ -347,7 +401,15 @@ const cityFlights=(()=>{
       const ty=Math.min(0,Math.max(h*(1-k),42+available/2-k*(y0+y1)/2));
       surface.call(zoom.transform,d3.zoomIdentity.translate(tx,ty).scale(k));
     }
-    function choose(k){
+    function choose(k,reveal=false){
+      if(k&&reveal){
+        const group=[...list.children].find(d=>d.dataset.cc===nodes[k].cc);
+        if(group){
+          group.open=true;
+          group.ontoggle();
+          group.querySelector('[data-air="'+k+'"]').scrollIntoView({block:"nearest"});
+        }
+      }
       active=k;
       for(const b of list.querySelectorAll("[data-air]"))b.setAttribute("aria-pressed",b.dataset.air===k);
       const route=routes.get(k);
@@ -408,7 +470,7 @@ const cityFlights=(()=>{
     [...find("#flyStops").children].forEach((b,i)=>b.onclick=()=>{stop=i;calculate()});
     list.onclick=e=>{
       const b=e.target.closest("button");if(!b)return;
-      if(b.id==="flyMore"){limit+=40;render()}else choose(b.dataset.air);
+      choose(b.dataset.air);
     };
     find("#flyClose").onclick=()=>dialog.close();
     dialog.onpointerdown=e=>{if(!e.target.closest(".fly-origin"))reset()};

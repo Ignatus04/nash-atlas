@@ -24,7 +24,7 @@ function openMapImport(google,initialMark){
   if(S.db&&!S.canWrite){status("Откройте свою карту с правом редактирования");return}
   const {el}=modal("mapListImport",`<h2 id="yiTitle">${mapPinIcon(google?"google":"yandex")}Список из ${google?"Google":"Яндекс"} Карт</h2>
     <label class="f" for="yiUrl">Ссылка на публичный список</label>
-    <input class="txt" id="yiUrl" type="url" placeholder="${google?"https://maps.app.goo.gl/…":"https://yandex.ru/maps/-/…"}">
+    <input class="txt" id="yiUrl" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" type="url" placeholder="${google?"https://maps.app.goo.gl/…":"https://yandex.ru/maps/-/…"}">
     ${google?'<p class="hint">В Google Картах откройте список и нажмите «Поделиться». Ссылка обрабатывается в США. Для закрытых списков используйте файл Takeout.</p>':""}
     <button class="btn" id="yiLoad">Показать места</button>
     <p class="hint" id="yiStatus" role="status"></p>

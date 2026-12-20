@@ -1,0 +1,61 @@
+/* Shared surfaces and controls */
+:root{--muted:#aebfd4;--line:#304760}
+#panel,.dlg,#tripCompare,.fly-side{background:linear-gradient(155deg,#162b43,#101e32 440px);scrollbar-width:thin;scrollbar-color:#466481 transparent}
+#panel{box-shadow:-5px 0 24px #020d1b28}
+.p-inner{gap:16px}
+.p-inner h2,.dlg h2,.trip h2{line-height:1.28;text-wrap:balance}
+.p-inner p,.hint,.trip p{text-wrap:pretty}
+.topbar .seg,.topbar .pin-modes,.legend,.zoomctl button,.topbar .search input,.topbar .brand{box-shadow:0 3px 14px #06142630;border-color:#53698180}
+.topbar .support-home{border-radius:13px;box-shadow:none;background:#102035ed}
+.topbar .btn.primary,.dlg .btn.primary{background:linear-gradient(110deg,#ff9c67,#ff8658);color:#171e29}
+@media(min-width:861px){
+ .topbar{gap:8px}
+ .topbar .support-home{height:44px;padding:7px 10px}
+ .legend{border-radius:16px;background:#102036f5}
+}
+@media(min-width:861px) and (max-width:1550px){
+ .topbar .author-actions .support-home{font-size:0;gap:0;width:44px;justify-content:center}
+}
+.dlg,.gallery .ph,#tripCompare{box-shadow:0 16px 46px #030e202e}
+#tripCompare header,.trip-stop{border-bottom:1px solid #354960}
+.trip-stop{padding:10px 0;border-top:none}
+#tripCompare h3{color:#8de4d5}
+#important header{letter-spacing:-.02em}
+#important h3{color:#b4c6dc}
+.dlg .txt,.dlg .note,#panel .note{border-color:#3c5470;background:#0b1a2e}
+:is(.topbar,.dlg,#panel,#tripCompare) :is(input,textarea):focus{border-color:#67dcca;box-shadow:0 0 0 3px #68e4d320}
+:is(.topbar,.dlg,#panel,#tripCompare) :is(button,a,summary):focus-visible{outline:2px solid #87efe0;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .btn,.topbar button,#flyList button,#flyFare .fly-book,#flyList summary{transition:background-color .16s,border-color .16s,box-shadow .16s}
+}
+/* Flight directory */
+#flights[open]{font-variant-numeric:tabular-nums}
+.fly-side{gap:9px;min-width:0}
+#flyList{scrollbar-color:#42617d transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#flyCount small{margin-top:3px;font-weight:500}
+#flyList details{margin-bottom:6px;border-radius:13px;background:#1a3049;border:1px solid #304760;overflow:hidden}
+#flyList details[open]{background:#0d1d30;border-color:#407075}
+#flyList summary,#flights footer summary{cursor:pointer}
+#flyList summary{display:flex;align-items:center;gap:11px;min-height:48px;padding:9px 12px;font-size:15px;line-height:1.35;font-weight:750}
+#flyList summary::-webkit-details-marker{display:none}
+#flyList summary:after{content:"";width:7px;height:7px;flex:none;border:solid #92b7cd;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0 auto}
+#flyList [open] summary:after{transform:rotate(225deg);margin-top:4px}
+#flyList summary:hover{background:#24415c}
+#flyList summary img{width:26px;height:18px;border-radius:4px;object-fit:cover;flex:none}
+#flyList summary small{color:#80ead6;font-size:13px}
+#flyList summary em{color:#a7bdd3;font:600 12px var(--body);margin-left:4px}
+#flyList button{width:calc(100% - 12px);margin:0 6px 6px;font-size:14px}
+#flyFare{background:#153147}
+#flyFare a.fly-price,#flyFare a.fly-price:hover{color:white;text-align:left;background:transparent;margin:0;padding:0}
+#flyFare a.fly-price:hover b{text-decoration:underline}
+#flyFare .fly-book{display:block;width:100%;margin:8px 0 5px;padding:11px 6px;background:#67e4c9;color:#092636;font-size:14px;font-weight:800}
+#flyFare .fly-book:hover{background:#9dfae6}
+#flyFare .fly-price small{font-weight:500}
+#flights footer summary{padding:4px 0}
+@media(max-width:860px){
+ .fly-side{gap:5px}
+ #flyFare .fly-book{padding:9px 4px;margin:4px 0}
+ #flyFare .fly-price small{font-size:11px}
+ #flights footer summary{font-size:12px}
+ #flyCount small{font-size:11px}
+}

@@ -29,16 +29,29 @@ Deno.serve(async req=>{
   if(network){
     const params=new URLSearchParams({origin:a,one_way:"true",direct:"true",unique:"true",limit:"1000",market:"ru"});
     try{
-      const response=await fetch(base+"aviasales/v3/prices_for_dates?"+params,{headers,redirect:"error",signal:AbortSignal.timeout(7500)});
-      if(!response.ok)return send({error:"network_"+response.status},502);
-      const data=await response.json();
-      if(!data.success||!Array.isArray(data.data))return send({},502);
-      const direct=new Set<string>();
-      for(const row of data.data){
-        if(row.origin_airport===a&&row.transfers===0&&!row.return_at&&Date.parse(row.departure_at)>now&&
-          row.destination_airport!==a&&/^[A-Z]{3}$/.test(row.destination_airport))direct.add(row.destination_airport);
+      async function sample(direct:boolean){
+        const q=new URLSearchParams(params);
+        q.set("currency","rub");
+        q.set("direct",String(direct));
+        q.set("unique",String(direct));
+        const response=await fetch(base+"aviasales/v3/prices_for_dates?"+q,{headers,redirect:"error",signal:AbortSignal.timeout(7500)});
+        if(!response.ok)throw Error("network");
+        const data=await response.json();
+        if(!data.success||!Array.isArray(data.data))throw Error("prices");
+        return data.data;
       }
-      const result={direct:[...direct]};
+      const [primary,extra]=await Promise.all([sample(true),sample(false).catch(()=>[])]);
+      const direct=new Set<string>(), ranges=new Map<string,[string,number,number,number]>();
+      for(const row of [...primary,...extra]){
+        const {destination_airport:to,transfers:n,price:p}=row;
+        if(row.origin_airport!==a||row.return_at||!(Date.parse(row.departure_at)>now)||
+           to===a||!(/^[A-Z]{3}$/.test(to))||![0,1,2].includes(n))continue;
+        if(n===0)direct.add(to);
+        if(!Number.isFinite(p)||p<=0)continue;
+        const old=ranges.get(to+n);
+        ranges.set(to+n,[to,n,Math.min(p,old?.[2]??p),Math.max(p,old?.[3]??p)]);
+      }
+      const result={direct:[...direct],prices:[...ranges.values()]};
       if(cache.size>=400)cache.delete(cache.keys().next().value!);
       cache.set(key,{until:now+3600000,body:JSON.stringify(result)});
       return send(result);
@@ -65,6 +78,7 @@ Deno.serve(async req=>{
       }
     }
   }catch{error="prices_unavailable"}
+  const directUrl=url;
   let partner=!/^\d+$/.test(marker)?"marker_missing":!/^\d+$/.test(trs)?"project_missing":"failed";
   if(partner==="failed")try{
     const r=await fetch(base+"links/v1/create",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(4000),
@@ -78,7 +92,7 @@ Deno.serve(async req=>{
       }
     }
   }catch{/* Direct search remains available. */}
-  const result={fare,url,partner,error,day};
+  const result={fare,url,directUrl,partner,error,day};
   if(cache.size>=400)cache.delete(cache.keys().next().value!);
   if(!error)cache.set(key,{until:now+900000,body:JSON.stringify(result)});
   return send(result);

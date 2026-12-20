@@ -66,6 +66,12 @@ if BETA and os.getenv('GITHUB_ACTIONS') == 'true':
     except Exception as error:
         print("Using bundled flight network:", error)
 
+    from flight_week import refresh_week
+    try:
+        refresh_week(Path(OUT+'data'))
+    except Exception as error:
+        print("Using bundled FlightsFrom boards:",error)
+
 # Detailed OSM geometry is fetched by nearby country, never on the first screen.
 # Store the generated sources compressed in Git; serve ordinary cacheable JSON.
 os.makedirs(OUT+'data/borders',exist_ok=True)
