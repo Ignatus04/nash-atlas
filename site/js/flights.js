@@ -306,6 +306,11 @@ const cityFlights=(()=>{
         group.low=Math.min(group.low,lo);
         group.high=Math.max(group.high,hi);
       }
+      if(selectedFare&&visible.has(selectedFare.to)&&origin.includes(selectedFare.from)&&selectedFare.stops<=stop){
+        const group=byCountry.get(nodes[selectedFare.to].cc);
+        group.low=Math.min(group.low,selectedFare.rub);
+        group.high=Math.max(group.high,selectedFare.rub);
+      }
       const prices=[...byCountry.values()].some(g=>g.high);
       find("#flyCount").innerHTML=`Стран · ${byCountry.size} &nbsp; Аэропортов · ${results.length}`+
         (prices?"<small>Цены из прошлых поисков в одну сторону, на разные даты</small>":"");
@@ -339,8 +344,12 @@ const cityFlights=(()=>{
       if(keep)list.scrollTop=y;
     }
     const fareBox=find("#flyFare");
-    let fareTimer,controller;
+    let fareTimer,controller,selectedFare;
     function loadFare(route){
+      if(selectedFare){
+        selectedFare=null;
+        render(true);
+      }
       clearTimeout(fareTimer);
       controller?.abort();
       fareBox.hidden=!route;
@@ -362,6 +371,10 @@ const cityFlights=(()=>{
           const link=new URL(url);
           if(link.protocol!=="https:"||! /^(www\.aviasales\.ru|tp\.media|[a-z0-9-]+\.tp\.st)$/.test(link.hostname))throw Error("link");
           const date=(fare?.date||day).split("-").reverse().join(".");
+          if(Number.isFinite(fare?.rub)&&fare.rub>0){
+            selectedFare={from,to,stops,rub:fare.rub};
+            render(true);
+          }
           const airline=fare?.airline;
           const hasLogo=/^[A-Z0-9]{2}$/.test(airline||"");
           fareBox.innerHTML=`
