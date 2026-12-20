@@ -8,6 +8,7 @@ function renderCity(c){
   $("#pbody").innerHTML=`
     ${crumbs(crumb)}
     <div class="p-head card-art"><div class="flag">${S.meta[iso]?.flag||""}</div><div class="grow"><h1>${esc(ru)}</h1><p>${esc([en!==ru?en:"",pop?"население около "+fmtPop(pop):""].filter(Boolean).join(" · "))}</p></div></div>
+    <div id="cityAir" hidden></div>
     ${pl.length>=2?'<button class="btn" id="cityTrip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>Создать маршрут<span aria-hidden="true">→</span></button><p class="trip-info"><small>Для расчёта пешего пути координаты остановок передаются <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> и сохраняются в журнале сервера.</small></p>':""}
     ${cityDesc(c)?`<p class="lead-d">${esc(cityDesc(c))}</p>`:""}
     ${cityGalleryHTML()}
@@ -17,6 +18,7 @@ function renderCity(c){
 
     <section class="blk"><div class="row2"><a class="btn small" href="${gmapsSearch(en+", "+(cf?.properties.en||""))}" target="_blank" rel="noopener">Открыть в Google Картах</a></div></section>`;
   bindCrumbs();bindNotes();bindPlaceLinks();fillCityGallery(c);
+  cityFlights(c,$("#cityAir"));
   if($("#cityTrip")) $("#cityTrip").onclick=()=>openCityTrip(c,pl);
   if(!S.cdesc) ensureCityDescs().then(()=>{if(cityDesc(c)&&S.sel.type==="city"&&S.sel.key===ck){const h=document.querySelector("#pbody .p-head");if(h&&!document.querySelector(".lead-d"))h.insertAdjacentHTML("afterend",`<p class="lead-d">${esc(cityDesc(c))}</p>`)}});
 }

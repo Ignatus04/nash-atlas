@@ -14,10 +14,11 @@ Deno.serve(async req=>{
   if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!=="7cc37ee8c2a0109a7f403d981e85f70d6566e9f1598d3c1bdadba6eaf5116df3")return send({},401);
   const p=new URL(req.url).searchParams;
   const a=p.get("from")||"",b=p.get("to")||"",s=p.get("stops")||"";
-  if(!/^[A-Z]{3}$/.test(a)||!/^[A-Z]{3}$/.test(b)||a===b||! /^[012]$/.test(s))return send({},400);
+  const network=p.get("mode")==="direct";
+  if(!/^[A-Z]{3}$/.test(a)||(!network&&(!/^[A-Z]{3}$/.test(b)||a===b||! /^[012]$/.test(s))))return send({},400);
   const token=env("TOKEN"),marker=env("MARKER"),trs=env("TRS")||"620741";
   if(!token)return send({error:"token_missing"},503);
-  const key=a+b+s, now=Date.now(), hit=cache.get(key);
+  const key=network?"net:"+a:a+b+s, now=Date.now(), hit=cache.get(key);
   if(hit&&hit.until>now)return new Response(hit.body,{headers:cors});
   if(now-start>=60000){used=0;start=now}
   if(++used>60)return send({},429);
@@ -25,6 +26,24 @@ Deno.serve(async req=>{
   const query=new URLSearchParams({origin:a,destination:b,one_way:"true",currency:"rub",market:"ru",
     direct:String(s==="0"),sorting:"price",limit:"100",unique:"false"});
   const base="https://api.travelpayouts.com/";
+  if(network){
+    const params=new URLSearchParams({origin:a,one_way:"true",direct:"true",unique:"true",limit:"1000",market:"ru"});
+    try{
+      const response=await fetch(base+"aviasales/v3/prices_for_dates?"+params,{headers,redirect:"error",signal:AbortSignal.timeout(7500)});
+      if(!response.ok)return send({error:"network_"+response.status},502);
+      const data=await response.json();
+      if(!data.success||!Array.isArray(data.data))return send({},502);
+      const direct=new Set<string>();
+      for(const row of data.data){
+        if(row.origin_airport===a&&row.transfers===0&&!row.return_at&&Date.parse(row.departure_at)>now&&
+          row.destination_airport!==a&&/^[A-Z]{3}$/.test(row.destination_airport))direct.add(row.destination_airport);
+      }
+      const result={direct:[...direct]};
+      if(cache.size>=400)cache.delete(cache.keys().next().value!);
+      cache.set(key,{until:now+3600000,body:JSON.stringify(result)});
+      return send(result);
+    }catch{return send({},502)}
+  }
   const day=new Date(now+7*86400000).toISOString().slice(0,10);
   let url="https://www.aviasales.ru/search/"+a+day.slice(8)+day.slice(5,7)+b+"1";
   let fare=null, error="";
@@ -41,7 +60,7 @@ Deno.serve(async req=>{
         const dest=new URL(row.link,"https://www.aviasales.ru/");
         if(dest.origin!=="https://www.aviasales.ru")continue;
         url=dest.href;
-        fare={rub:row.price,date:row.departure_at.slice(0,10),airline:/^[A-Z0-9]{2}$/.test(row.airline)?row.airline:""};
+        fare={ticket:!!dest.searchParams.get("t"),flight:/^[A-Z0-9]{1,6}$/.test(String(row.flight_number))?String(row.flight_number):"",time:row.departure_at.slice(11,16),rub:row.price,date:row.departure_at.slice(0,10),airline:/^[A-Z0-9]{2}$/.test(row.airline)?row.airline:""};
         break;
       }
     }
@@ -52,7 +71,11 @@ Deno.serve(async req=>{
       body:JSON.stringify({marker:Number(marker),trs:Number(trs),shorten:false,links:[{url}]})});
     const link=(await r.json()).result?.links?.[0];
     if(link?.code==="success"&&/^https:\/\/(tp\.media|[a-z0-9-]+\.tp\.st|www\.aviasales\.ru)\//i.test(link.partner_url)){
-      url=link.partner_url;partner="ok";
+      const out=new URL(link.partner_url);
+      const target=out.hostname==="tp.media"?out.searchParams.get("u"):out.href;
+      if(!fare?.ticket||(target&&new URL(target).searchParams.get("t")===new URL(url).searchParams.get("t"))){
+        url=link.partner_url;partner="ok";
+      }
     }
   }catch{/* Direct search remains available. */}
   const result={fare,url,partner,error,day};

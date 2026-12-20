@@ -67,3 +67,11 @@
 @media(max-height:620px) and (min-width:600px){
  #flights[open]:has(#flyFare:not([hidden])){grid-template-rows:100%}
 }
+#cityAir:not([hidden]){display:flex;align-items:center;gap:6px;margin:14px 0;padding:12px;background:#19364c;border:1px solid #326772;border-radius:16px}
+#cityAir b{flex:1;font-size:15px}
+#cityAir small{display:block;color:#a6bad1;font:600 11px Manrope;margin-top:3px}
+#cityAir button{font-weight:750;border:0;background:#61dec8;color:#11263d;padding:11px 9px;border-radius:10px}
+#cityAir button:last-child{background:#294965;color:#eff8ff}
+.fly-sources{position:absolute;top:8px;left:8px;max-width:calc(100% - 60px);padding:6px 9px;border-radius:10px;background:#102036da;color:#bcd3ec;font-size:11px}
+.fly-sources a{padding:3px}
+@media(max-width:860px){#flights[open]:has(#flyFare:not([hidden])) .fly-side{gap:4px}#flyList{min-height:60px}}
