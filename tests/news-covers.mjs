@@ -13,7 +13,7 @@ assert.equal(preview("aljazeera.com","https://www.aljazeera.com/news/article",'<
 const item=u=>`<url><loc>${u}</loc><news:news><news:title><![CDATA[Sample headline of article]]></news:title><news:publication_date>2026-12-01T10:00:00Z</news:publication_date></news:news></url>`;
 assert.deepEqual(entries(host,item(url)+item("https://example.com/article")).map(x=>x.url),[url]);
 const src=fs.readFileSync("site/js/important.js","utf8");
-const {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers}=vm.runInNewContext(src.replace("return {bind,draw,normalize};","return {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers};")+"\nimportantFeed",{URL,esc:String,flagImg:()=>"",S:{meta:{}}});
+const {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers}=vm.runInNewContext(src.replace("return {bind,draw,normalize,flightWarnings};","return {imageHosts,rankedConflicts,pager,newsVisual,card,loadCovers};")+"\nimportantFeed",{URL,esc:String,flagImg:()=>"",S:{meta:{}}});
 assert.deepEqual(JSON.parse(JSON.stringify(imageHosts)),images);
 assert.equal(pager(2,0,"main",2),"");
 assert.match(pager(7,2,"main",2),/3–4 из 7/);

@@ -59,3 +59,43 @@
  #flights footer summary{font-size:12px}
  #flyCount small{font-size:11px}
 }
+.fly-when{display:grid;grid-template-columns:1.35fr 1fr;gap:8px}
+.fly-when label{min-width:0}
+#flights .fly-when :is(select,input){width:100%;height:39px;margin-top:4px;padding:0 10px;border:1px solid #334964;border-radius:11px;color:white;background:#0a192d;font:600 14px var(--body);color-scheme:dark}
+#flyExplore{border-radius:12px;background:#193749;border:1px solid #315963;flex:none}
+#flyExplore summary{cursor:pointer;padding:9px 11px;font-size:14px;font-weight:750;color:#82edd3}
+#flyExplore summary span{float:right;color:#ffd2af}
+.fly-chips,.fly-facts{display:flex;flex-wrap:wrap;gap:5px}
+.fly-chips{padding:0 8px 8px}
+#flights .fly-chips button,.fly-facts span{font-size:12px;font-weight:650;background:#263f59;border-radius:10px;padding:6px 8px}
+#flights .fly-chips button[aria-pressed=true]{background:#76e2cb}
+#flyHint{margin:0 10px 9px}
+.fly-facts{margin:8px 0}
+#flyTrip .fimg{width:24px;vertical-align:middle;border-radius:4px}
+#flyTrip .fly-warning{color:#ffb893}
+#flights #flyCity,#flights #flyWanted,#flights #flyRetry{font-size:13px;font-weight:700;color:#82edd3;padding:6px 9px;margin-top:6px}
+#flyList{flex:1 0 116px}
+#flyTrip{max-height:53%}
+#flyCount{flex:none}
+#flights .fly-side{scrollbar-gutter:stable}
+@media(min-width:861px){#flights[open]{grid-template-columns:365px minmax(0,1fr)}}
+@media(max-width:860px){
+ #flights .fly-side{padding:8px 12px}
+ #flights .fly-when :is(select,input){height:34px;margin-top:1px;font-size:16px}
+ #flyTrip{max-height:58%;scrollbar-width:thin}
+ #flyExplore summary{padding:7px 10px}
+ #flyList{flex-basis:102px}
+ .fly-facts{gap:4px;margin:5px 0}
+ .fly-facts span{font-size:11px;padding:4px 6px}
+ #flyFare{scroll-margin:5px}
+}
+@media(max-width:860px){
+ #flights[open] .fly-side{scrollbar-gutter:auto}
+ #flights[open] #flyList{flex:1 0 95px}
+ #flights[open] #flyTrip{max-height:62%}
+ #flights[open] .fly-side header{position:sticky;top:-8px;background:#152a42;z-index:2;padding:3px 0}
+ #flights .fly-origin:focus-within{z-index:4}
+ #flights[open] #flyCity{margin-top:3px}
+ #flights[open] #flyTrip small{margin-top:3px}
+}
+#flyTrip button:not([id]){display:block;color:#89edda;margin-top:8px;font-weight:700}

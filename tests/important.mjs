@@ -82,7 +82,7 @@ console.log("PASS 30-day cutoff, time-separated stories, period controls, publis
 
 // Same dense group as the eastern Mediterranean example, including a chip leader.
 const src=fs.readFileSync("site/js/important.js","utf8");
-const {placeAlert,needsUpdate}=vm.runInContext('(()=>{'+src.replace('return {bind,draw,normalize};','return {placeAlert,needsUpdate:(data,t,now)=>{rows=data;last=t;return needsUpdate(now)}};')+';return importantFeed})()',ctx);
+const {placeAlert,needsUpdate}=vm.runInContext('(()=>{'+src.replace('return {bind,draw,normalize,flightWarnings};','return {placeAlert,needsUpdate:(data,t,now)=>{rows=data;last=t;return needsUpdate(now)}};')+';return importantFeed})()',ctx);
 const boxes=[[58,134,174,196],[88,81,144,137],[67,237,183,299],[216,182,330,244]];
 for(let i=0;i<20;i++)boxes.push([132+i*7,134+i*4,142+i*7,144+i*4]);
 for(const [x,y] of [[118,165],[161,110],[118,165]]){

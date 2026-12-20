@@ -30,6 +30,18 @@ def board(name):
         return name[:10],set()
 
 
+def pack(days):
+    # Three letters followed by a seven-bit mask of the actual departure days.
+    dates=sorted(days)
+    masks={}
+    for i,day in enumerate(dates):
+        for a,items in days[day].items():
+            targets=masks.setdefault(a,{})
+            for b in items:
+                targets[b]=targets.get(b,0)|(1<<i)
+    return {'dates':dates,'service':{a:''.join(b+format(v,'02x') for b,v in sorted(items.items())) for a,items in sorted(masks.items())}}
+
+
 def refresh_week(folder):
     target=folder/'flight-week.json'
     known=set()
@@ -51,20 +63,21 @@ def refresh_week(folder):
     for stamp in sorted(dates):
         week[dt.date.fromisoformat(stamp).weekday()]=dates[stamp]
     edges={}
+    days={}
     valid=[]
     with ThreadPoolExecutor(max_workers=3) as pool:
         for stamp,pairs in pool.map(board,week.values()):
             if len(pairs)<5000:
                 continue
             valid.append(stamp)
+            daily=days[stamp]={}
             for a,b in pairs:
                 if a in known and b in known:
                     edges.setdefault(a,set()).add(b)
+                    daily.setdefault(a,set()).add(b)
     if len(valid)<4 or len(edges)<1000 or sum(map(len,edges.values()))<15000:
         raise ValueError('Incomplete weekly data')
-    result={'dates':sorted(valid),'links':{k:''.join(sorted(v)) for k,v in sorted(edges.items())}}
-    if target.exists() and json.loads(target.read_text())['dates'][-1]>max(valid):
-        raise ValueError('Older than local data')
+    result=pack(days)
     temp=target.with_suffix('.tmp')
     temp.write_text(json.dumps(result,separators=(',',':')))
     temp.replace(target)

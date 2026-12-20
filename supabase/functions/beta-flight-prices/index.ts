@@ -14,11 +14,15 @@ Deno.serve(async req=>{
   if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!=="7cc37ee8c2a0109a7f403d981e85f70d6566e9f1598d3c1bdadba6eaf5116df3")return send({},401);
   const p=new URL(req.url).searchParams;
   const a=p.get("from")||"",b=p.get("to")||"",s=p.get("stops")||"";
-  const network=p.get("mode")==="direct";
+  const discover=p.get("mode")==="discover", network=discover||p.get("mode")==="direct";
+  const month=p.get("month")||"",date=p.get("day")||"";
+  if((month&&!/^20\d{2}-(0[1-9]|1[012])$/.test(month))||
+     (date&&!/^20\d{2}-(0[1-9]|1[012])-([012]\d|3[01])$/.test(date))||
+     (discover&&b&&(!/^[A-Z]{3}$/.test(b)||a===b)))return send({},400);
   if(!/^[A-Z]{3}$/.test(a)||(!network&&(!/^[A-Z]{3}$/.test(b)||a===b||! /^[012]$/.test(s))))return send({},400);
   const token=env("TOKEN"),marker=env("MARKER"),trs=env("TRS")||"620741";
   if(!token)return send({error:"token_missing"},503);
-  const key=network?"net:"+a:a+b+s, now=Date.now(), hit=cache.get(key);
+  const key=discover?"offers:"+a+b+month:network?"net:"+a:a+b+s+date, now=Date.now(), hit=cache.get(key);
   if(hit&&hit.until>now)return new Response(hit.body,{headers:cors});
   if(now-start>=60000){used=0;start=now}
   if(++used>60)return send({},429);
@@ -26,21 +30,26 @@ Deno.serve(async req=>{
   const query=new URLSearchParams({origin:a,destination:b,one_way:"true",currency:"rub",market:"ru",
     direct:String(s==="0"),sorting:"price",limit:"100",unique:"false"});
   const base="https://api.travelpayouts.com/";
+  if(date)query.set("departure_at",date);
   if(network){
     const params=new URLSearchParams({origin:a,one_way:"true",direct:"true",unique:"true",limit:"1000",market:"ru"});
+    if(discover&&month)params.set("departure_at",month);
+    if(discover&&b)params.set("destination",b);
     try{
       async function sample(direct:boolean){
         const q=new URLSearchParams(params);
         q.set("currency","rub");
         q.set("direct",String(direct));
-        q.set("unique",String(direct));
+        q.set("unique",String(discover?!b:direct));
+        if(discover)q.set("sorting","price");
         const response=await fetch(base+"aviasales/v3/prices_for_dates?"+q,{headers,redirect:"error",signal:AbortSignal.timeout(7500)});
         if(!response.ok)throw Error("network");
         const data=await response.json();
         if(!data.success||!Array.isArray(data.data))throw Error("prices");
         return data.data;
       }
-      const [primary,extra]=await Promise.all([sample(true),sample(false).catch(()=>[])]);
+      const [primary,extra]=await Promise.all([discover&&b?Promise.resolve([]):sample(true),sample(false).catch(e=>{if(discover&&b)throw e;return []})]);
+      const offers=new Map<string,(string|number)[]>();
       const direct=new Set<string>(), ranges=new Map<string,[string,number,number,number]>();
       for(const row of [...primary,...extra]){
         const {destination_airport:to,transfers:n,price:p}=row;
@@ -48,16 +57,28 @@ Deno.serve(async req=>{
            to===a||!(/^[A-Z]{3}$/.test(to))||![0,1,2].includes(n))continue;
         if(n===0)direct.add(to);
         if(!Number.isFinite(p)||p<=0)continue;
+        if(discover){
+          if((b&&to!==b)||(month&&!row.departure_at.startsWith(month))||
+            !/^\/(?:search\/)?[A-Z0-9]+\?/.test(row.link))continue;
+          const link=new URL(row.link,"https://www.aviasales.ru");
+          if(link.origin!=="https://www.aviasales.ru"||!link.searchParams.get("t"))continue;
+          const id=to+n+row.departure_at.slice(0,10);
+          const old=offers.get(id);
+          if(!old||Number(old[2])>p)offers.set(id,[to,n,p,row.departure_at,Number(row.duration_to)||0,
+             link.pathname+link.search,/^[A-Z0-9]{2}$/.test(row.airline)?row.airline:"",
+             /^[A-Z0-9]{1,6}$/.test(String(row.flight_number))?String(row.flight_number):""]);
+          continue;
+        }
         const old=ranges.get(to+n);
         ranges.set(to+n,[to,n,Math.min(p,old?.[2]??p),Math.max(p,old?.[3]??p)]);
       }
-      const result={direct:[...direct],prices:[...ranges.values()]};
-      if(cache.size>=400)cache.delete(cache.keys().next().value!);
+      const result=discover?{checkedAt:now,offers:[...offers.values()]}:{direct:[...direct],prices:[...ranges.values()]};
+      if(cache.size>=80)cache.delete(cache.keys().next().value!);
       cache.set(key,{until:now+3600000,body:JSON.stringify(result)});
       return send(result);
     }catch{return send({},502)}
   }
-  const day=new Date(now+7*86400000).toISOString().slice(0,10);
+  const day=date||new Date(now+7*86400000).toISOString().slice(0,10);
   let url="https://www.aviasales.ru/search/"+a+day.slice(8)+day.slice(5,7)+b+"1";
   let fare=null, error="";
   try{
@@ -67,7 +88,7 @@ Deno.serve(async req=>{
       const data=await r.json();
       if(!data.success||!Array.isArray(data.data))error="prices_invalid";
       else for(const row of data.data){
-        if(row.origin_airport!==a||row.destination_airport!==b||row.return_at||row.transfers!==Number(s)||
+        if((date&&row.departure_at?.slice(0,10)!==date)||row.origin_airport!==a||row.destination_airport!==b||row.return_at||row.transfers!==Number(s)||
            !Number.isFinite(row.price)||row.price<=0||!(Date.parse(row.departure_at)>now)||
            !/^\/(?:search\/)?[A-Z0-9]+\?/.test(row.link))continue;
         const dest=new URL(row.link,"https://www.aviasales.ru/");
@@ -93,7 +114,7 @@ Deno.serve(async req=>{
     }
   }catch{/* Direct search remains available. */}
   const result={fare,url,directUrl,partner,error,day};
-  if(cache.size>=400)cache.delete(cache.keys().next().value!);
+  if(cache.size>=80)cache.delete(cache.keys().next().value!);
   if(!error)cache.set(key,{until:now+900000,body:JSON.stringify(result)});
   return send(result);
 });

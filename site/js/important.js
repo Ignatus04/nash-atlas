@@ -491,5 +491,11 @@ const importantFeed=(()=>{
       g.select(".symbol").attr("d",symbols[themes[x.kind]]||symbols.alert);
     }).on("click",(e,x)=>{if(!S.pickCb){e.stopPropagation();show(x)}}).on("keydown",(e,x)=>{if(!S.pickCb&&["Enter"," "].includes(e.key)){e.preventDefault();show(x)}});
   }
-  return {bind,draw,normalize};
+  function flightWarnings(){
+    const out=new Map();
+    for(const x of allEvents)if(!x.archive&&!x.mediaOnly&&x.when>Date.now()-72*3600000&&!out.has(codeOf(x)))
+      out.set(codeOf(x),x.title||names[x.kind]||x.location);
+    return out;
+  }
+  return {bind,draw,normalize,flightWarnings};
 })();
